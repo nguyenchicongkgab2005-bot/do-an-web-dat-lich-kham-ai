@@ -1,0 +1,66 @@
+{
+  "version": "1.0",
+  "clinic_name": "Phòng khám Đa khoa MedAI Clinic",
+  "faqs": [
+    {
+      "id": "FAQ-01",
+      "category": "dat_lich",
+      "question": "Làm thế nào để đặt lịch khám trực tuyến và tôi có thể đặt trước bao lâu?",
+      "answer": "Bạn chỉ cần đăng nhập tài khoản Bệnh nhân, chọn chuyên khoa hoặc bác sĩ mong muốn, chọn ngày khám và 01 khung giờ 30 phút còn trống, nhập triệu chứng sơ bộ rồi nhấn Xác nhận. Hệ thống cho phép đặt lịch trước tối thiểu 30 phút và tối đa 30 ngày tới. Mỗi khung giờ của bác sĩ chỉ nhận duy nhất 01 bệnh nhân để tránh trùng lịch và giảm chờ đợi."
+    },
+    {
+      "id": "FAQ-02",
+      "category": "huy_lich",
+      "question": "Chính sách hủy lịch hẹn như thế nào? Hủy lịch có mất phí không?",
+      "answer": "Bạn có thể tự hủy lịch hẹn hoàn toàn miễn phí trên mục 'Lịch hẹn của tôi' khi lịch đang ở trạng thái Chờ xác nhận (PENDING) hoặc Đã xác nhận (CONFIRMED) và còn cách giờ bắt đầu khám tối thiểu 02 giờ. Ngay khi hủy thành công, khung giờ đó sẽ được mở lại cho bệnh nhân khác. Nếu sát giờ khám hơn 02 giờ, vui lòng gọi Hotline 1900 6868 để Quản trị viên hỗ trợ."
+    },
+    {
+      "id": "FAQ-03",
+      "category": "chi_phi",
+      "question": "Chi phí khám tại phòng khám là bao nhiêu và thanh toán bằng cách nào?",
+      "answer": "Phí khám lâm sàng ban đầu được niêm yết minh bạch theo từng bác sĩ trên website, dao động từ 200.000 VNĐ đến 450.000 VNĐ tùy học vị và chuyên khoa (ví dụ Nội tổng quát 200.000-250.000 VNĐ, Tim mạch 300.000-450.000 VNĐ, Nhi khoa 220.000-280.000 VNĐ). Bệnh nhân thanh toán trực tiếp tại quầy thu ngân bằng tiền mặt hoặc chuyển khoản QR khi đến làm thủ tục khám."
+    },
+    {
+      "id": "FAQ-04",
+      "category": "giay_to",
+      "question": "Khi đi khám theo lịch hẹn cần mang theo những giấy tờ gì?",
+      "answer": "Vui lòng đến trước giờ hẹn 15 phút và mang theo: (1) Căn cước công dân (CCCD) hoặc giấy khai sinh nếu khám Nhi khoa, (2) Mã lịch hẹn hiển thị trên website (ví dụ AP20261205-0001), (3) Kết quả xét nghiệm, phim chụp X-quang/MRI hoặc đơn thuốc cũ gần đây để bác sĩ tham khảo."
+    },
+    {
+      "id": "FAQ-05",
+      "category": "nguoi_than",
+      "question": "Tôi có thể dùng tài khoản của mình để đặt lịch khám cho con nhỏ hoặc bố mẹ không?",
+      "answer": "Có. Khi đặt lịch, bạn vui lòng ghi rõ họ tên, độ tuổi và triệu chứng của người được khám (ví dụ: 'Khám cho bé trai 4 tuổi bị sốt và ho có đờm') trong mục Lý do khám / Triệu chứng sơ bộ để bác sĩ nắm thông tin trước buổi khám. Lưu ý mỗi tài khoản không thể đặt 02 lịch hẹn trùng cùng một khung giờ 30 phút."
+    },
+    {
+      "id": "FAQ-06",
+      "category": "gio_lam_viec",
+      "question": "Phòng khám có làm việc cuối tuần Thứ 7, Chủ Nhật không?",
+      "answer": "Có. Phòng khám làm việc tất cả các ngày từ Thứ 2 đến Chủ Nhật. Ca Sáng từ 08:00 đến 11:30 và Ca Chiều từ 13:30 đến 17:00. Cả 8 chuyên khoa đều có bác sĩ trực Sáng và Chiều để phục vụ bệnh nhân."
+    },
+    {
+      "id": "FAQ-07",
+      "category": "ai_tu_van",
+      "question": "Tôi không biết triệu chứng của mình nên khám chuyên khoa nào thì phải làm sao?",
+      "answer": "Bạn có thể nhập trực tiếp mô tả triệu chứng bằng tiếng Việt vào Trợ lý AI Tư vấn trên website. Hệ thống sẽ phân tích triệu chứng vào 1 trong 8 chuyên khoa phù hợp, cung cấp lưu ý chuẩn bị trước khám và gợi ý tối đa 03 bác sĩ đang có lịch trống gần nhất kèm nút 'Đặt lịch ngay'. Thông tin AI chỉ mang tính tham khảo định hướng chuyên khoa, không thay thế chẩn đoán của bác sĩ."
+    },
+    {
+      "id": "FAQ-08",
+      "category": "cap_cuu",
+      "question": "Trường hợp triệu chứng nặng hoặc cấp cứu có nên đặt lịch qua website không?",
+      "answer": "Không. Website chỉ dành cho đặt lịch khám ngoại trú thông thường. Nếu có các dấu hiệu cấp cứu nguy hiểm như đau thắt ngực dữ dội, khó thở cấp, ngất xỉu, co giật, yếu liệt nửa người, nói ngọng đột ngột hoặc chảy máu nặng, vui lòng gọi ngay cấp cứu 115 hoặc đến khoa Cấp cứu bệnh viện gần nhất."
+    },
+    {
+      "id": "FAQ-09",
+      "category": "khong_den",
+      "question": "Nếu tôi đến trễ hoặc bỏ hẹn không báo trước thì sao?",
+      "answer": "Nếu đến trễ quá 15 phút so với khung giờ 30 phút đã đặt, lịch hẹn có thể bị chuyển sang trạng thái Không đến khám (NO_SHOW) để tránh ảnh hưởng các bệnh nhân kế tiếp. Bạn nên báo trước qua Hotline 1900 6868 hoặc hủy lịch sớm trước 02 giờ nếu có việc đột xuất."
+    },
+    {
+      "id": "FAQ-10",
+      "category": "xac_nhan",
+      "question": "Sau khi đặt lịch xong, làm sao biết lịch hẹn đã được bác sĩ xác nhận?",
+      "answer": "Lịch mới đặt có trạng thái Chờ xác nhận (PENDING) và khung giờ đã được giữ chỗ riêng cho bạn. Sau khi bác sĩ hoặc quản trị viên duyệt, trạng thái sẽ chuyển sang Đã xác nhận (CONFIRMED) trong mục 'Lịch hẹn của tôi'. Sau buổi khám, bác sĩ cũng sẽ cập nhật ghi chú dặn dò ngay tại lịch hẹn đó."
+    }
+  ]
+}

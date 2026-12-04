@@ -1,0 +1,321 @@
+{
+  "clinic_name": "Phòng khám Đa khoa MedAI Clinic",
+  "total_specialties": 8,
+  "specialties": [
+    {
+      "specialty_id": 1,
+      "specialty_code": "NOI_TONG_QUAT",
+      "specialty_name": "Nội tổng quát",
+      "floor": "Tầng 1",
+      "rooms": ["P101", "P102"],
+      "fee_range_vnd": "200.000 - 250.000 VNĐ",
+      "scope": "Khám sức khỏe định kỳ, tầm soát bệnh lý nội khoa tổng quát, theo dõi tiểu đường, rối loạn mỡ máu, men gan, bệnh lý tuyến giáp và xử lý các triệu chứng toàn thân chưa rõ nguyên nhân.",
+      "common_symptoms": [
+        "Sốt nhẹ kéo dài, ớn lạnh, cảm cúm thông thường",
+        "Mệt mỏi kéo dài, suy nhược cơ thể, chán ăn, sụt cân không rõ nguyên nhân",
+        "Khát nước nhiều, đi tiểu đêm nhiều lần, đường huyết hoặc mỡ máu tăng",
+        "Khám sức khỏe tổng quát, đọc kết quả xét nghiệm máu và nước tiểu"
+      ],
+      "preparation_tips": [
+        "Nếu dự định xét nghiệm đường huyết lúc đói hoặc mỡ máu, nên nhịn ăn tối thiểu 8 giờ trước khi đến khám (chỉ uống nước lọc).",
+        "Mang theo kết quả xét nghiệm máu, siêu âm gần nhất và danh sách thuốc đang sử dụng (nếu có)."
+      ],
+      "doctors": [
+        {
+          "doctor_id": 1,
+          "full_name": "Nguyễn Minh Anh",
+          "degree": "BS.CKII",
+          "experience_years": 16,
+          "consultation_fee": 250000,
+          "room_number": "P101",
+          "strengths": "Khám nội tổng quát, quản lý bệnh mạn tính (đái tháo đường, rối loạn mỡ máu) và tầm soát sức khỏe định kỳ."
+        },
+        {
+          "doctor_id": 2,
+          "full_name": "Trần Quốc Bảo",
+          "degree": "ThS.BS",
+          "experience_years": 10,
+          "consultation_fee": 200000,
+          "room_number": "P102",
+          "strengths": "Khám tổng quát, tư vấn dinh dưỡng và theo dõi sức khỏe người trưởng thành."
+        }
+      ]
+    },
+    {
+      "specialty_id": 2,
+      "specialty_code": "TIM_MACH",
+      "specialty_name": "Tim mạch",
+      "floor": "Tầng 1",
+      "rooms": ["P103", "P104"],
+      "fee_range_vnd": "300.000 - 450.000 VNĐ",
+      "scope": "Chẩn đoán, đo điện tâm đồ (ECG), siêu âm tim và theo dõi tăng huyết áp, rối loạn nhịp tim, bệnh mạch vành, hở van tim, suy tim mạn và suy giãn tĩnh mạch chi dưới.",
+      "common_symptoms": [
+        "Hồi hộp đánh trống ngực, tim đập nhanh, chậm hoặc bỏ nhịp",
+        "Tăng huyết áp, huyết áp dao động thất thường hoặc huyết áp thấp hay choáng",
+        "Tức ngực nhẹ khi gắng sức, leo cầu thang, hụt hơi hoặc khó thở khi nằm đầu thấp",
+        "Phù nhẹ hai cẳng chân, giãn tĩnh mạch chân, tái khám đặt stent mạch vành"
+      ],
+      "preparation_tips": [
+        "Nghỉ ngơi thư giãn ít nhất 10-15 phút trước khi đo huyết áp; tránh uống cà phê, trà đặc hoặc hút thuốc trước giờ khám 2 giờ.",
+        "Mang theo sổ ghi chỉ số huyết áp đo tại nhà, toa thuốc tim mạch hiện tại và kết quả ECG/siêu âm tim cũ.",
+        "Lưu ý: Nếu đau thắt ngực dữ dội lan vai trái kèm vã mồ hôi hoặc khó thở cấp, hãy gọi ngay cấp cứu 115."
+      ],
+      "doctors": [
+        {
+          "doctor_id": 3,
+          "full_name": "Lê Hoàng Nam",
+          "degree": "PGS.TS.BS",
+          "experience_years": 22,
+          "consultation_fee": 450000,
+          "room_number": "P103",
+          "strengths": "Tăng huyết áp kháng trị, rối loạn nhịp tim và bệnh mạch vành."
+        },
+        {
+          "doctor_id": 4,
+          "full_name": "Phạm Thị Thu Hà",
+          "degree": "BS.CKI",
+          "experience_years": 12,
+          "consultation_fee": 300000,
+          "room_number": "P104",
+          "strengths": "Siêu âm tim, đọc điện tâm đồ và quản lý bệnh nhân tim mạch ngoại trú."
+        }
+      ]
+    },
+    {
+      "specialty_id": 3,
+      "specialty_code": "TAI_MUI_HONG",
+      "specialty_name": "Tai - Mũi - Họng",
+      "floor": "Tầng 2",
+      "rooms": ["P201", "P202"],
+      "fee_range_vnd": "220.000 - 280.000 VNĐ",
+      "scope": "Khám nội soi ống mềm/cứng Tai - Mũi - Họng, điều trị viêm họng, viêm amidan, viêm xoang, viêm mũi dị ứng, ù tai, viêm tai giữa, hạt xơ dây thanh và xử lý dị vật họng.",
+      "common_symptoms": [
+        "Đau rát họng, nuốt đau, vướng họng, sưng amidan có mủ hoặc khàn tiếng kéo dài",
+        "Nghẹt mũi kéo dài, chảy nước mũi đặc xanh vàng, hắt hơi liên tục, đau nhức vùng trán/gò má",
+        "Ù tai, nghe kém, đau tai, chảy dịch tai hoặc ngứa sâu trong ống tai",
+        "Chảy máu cam tái phát, ngủ ngáy to, hóc xương cá nhỏ"
+      ],
+      "preparation_tips": [
+        "Không tự ý dùng bông tăm ngoáy sâu vào tai hoặc tự nhỏ thuốc tai khi chưa có chỉ định của bác sĩ.",
+        "Nếu dự kiến nội soi họng/thanh quản, tránh ăn quá no ngay trước giờ khám để giảm phản xạ buồn nôn."
+      ],
+      "doctors": [
+        {
+          "doctor_id": 5,
+          "full_name": "Võ Thành Công",
+          "degree": "BS.CKII",
+          "experience_years": 15,
+          "consultation_fee": 280000,
+          "room_number": "P201",
+          "strengths": "Nội soi Tai - Mũi - Họng, viêm xoang mạn tính, viêm amidan, ù tai và rối loạn dây thanh quản."
+        },
+        {
+          "doctor_id": 6,
+          "full_name": "Đặng Ngọc Linh",
+          "degree": "ThS.BS",
+          "experience_years": 9,
+          "consultation_fee": 220000,
+          "room_number": "P202",
+          "strengths": "Viêm mũi dị ứng, viêm họng cấp - mạn tính cho người lớn và trẻ em."
+        }
+      ]
+    },
+    {
+      "specialty_id": 4,
+      "specialty_code": "DA_LIEU",
+      "specialty_name": "Da liễu",
+      "floor": "Tầng 2",
+      "rooms": ["P203", "P204"],
+      "fee_range_vnd": "250.000 - 300.000 VNĐ",
+      "scope": "Khám, soi da và điều trị mụn trứng cá, viêm da cơ địa, dị ứng mỹ phẩm, mề đay, nấm da, nấm móng, vảy nến, zona, rụng tóc và các vấn đề sắc tố da.",
+      "common_symptoms": [
+        "Mụn trứng cá viêm, mụn bọc, mụn ẩn, thâm sẹo mụn hoặc da kích ứng mỹ phẩm",
+        "Nổi mẩn đỏ ngứa, mề đay, chàm, viêm da cơ địa, tổ đỉa, khô nứt nẻ da",
+        "Nấm da, hắc lào, lang ben, nấm kẽ chân, nấm móng đổi màu hoặc vảy nến",
+        "Rụng tóc nhiều, gàu mảng dày, zona mụn nước đau rát, nốt ruồi thay đổi bất thường"
+      ],
+      "preparation_tips": [
+        "Nếu khám da mặt, nên để mặt mộc (không trang điểm hoặc bôi kem che khuyết điểm) để bác sĩ quan sát trực tiếp tổn thương da.",
+        "Chụp lại ảnh sản phẩm skincare hoặc thuốc bôi đang dùng trong 1 tháng gần nhất để bác sĩ kiểm tra thành phần."
+      ],
+      "doctors": [
+        {
+          "doctor_id": 7,
+          "full_name": "Bùi Thị Mai Phương",
+          "degree": "BS.CKII",
+          "experience_years": 14,
+          "consultation_fee": 300000,
+          "room_number": "P203",
+          "strengths": "Mụn trứng cá nặng, viêm da cơ địa, mề đay mạn tính và nấm da."
+        },
+        {
+          "doctor_id": 8,
+          "full_name": "Hoàng Đức Huy",
+          "degree": "ThS.BS",
+          "experience_years": 8,
+          "consultation_fee": 250000,
+          "room_number": "P204",
+          "strengths": "Da nhạy cảm, dị ứng mỹ phẩm, viêm da tiếp xúc và phục hồi hàng rào bảo vệ da."
+        }
+      ]
+    },
+    {
+      "specialty_id": 5,
+      "specialty_code": "TIEU_HOA",
+      "specialty_name": "Tiêu hóa",
+      "floor": "Tầng 3",
+      "rooms": ["P301", "P302"],
+      "fee_range_vnd": "250.000 - 350.000 VNĐ",
+      "scope": "Thăm khám và điều trị bệnh lý dạ dày - tá tràng, nhiễm vi khuẩn HP, trào ngược dạ dày thực quản (GERD), hội chứng ruột kích thích, viêm đại tràng, trĩ và bệnh lý gan mật.",
+      "common_symptoms": [
+        "Đau âm ỉ hoặc nóng rát vùng thượng vị (trên rốn), đau khi đói hoặc sau ăn",
+        "Ợ hơi, ợ chua, nóng rát sau xương ức, đắng miệng, buồn nôn, đầy hơi chậm tiêu",
+        "Tiêu chảy kéo dài, táo bón mạn tính, phân sống/nhầy hoặc hội chứng ruột kích thích",
+        "Đi ngoài ra máu tươi, đau rát hậu môn, đau tức hạ sườn phải, theo dõi men gan/sỏi mật"
+      ],
+      "preparation_tips": [
+        "Nếu có nhu cầu nội soi dạ dày, test hơi thở HP hoặc siêu âm gan mật, cần nhịn ăn hoàn toàn 6-8 giờ trước khi khám (tránh uống sữa, cà phê hoặc nước có màu).",
+        "Ghi chú lại thời điểm cơn đau thường xuất hiện và các thuốc dạ dày/kháng sinh đã uống trong 2 tuần gần đây."
+      ],
+      "doctors": [
+        {
+          "doctor_id": 9,
+          "full_name": "Ngô Quang Dũng",
+          "degree": "TS.BS",
+          "experience_years": 18,
+          "consultation_fee": 350000,
+          "room_number": "P301",
+          "strengths": "Viêm loét dạ dày HP, trào ngược dạ dày thực quản (GERD) và bệnh lý đại tràng - gan mật."
+        },
+        {
+          "doctor_id": 10,
+          "full_name": "Đỗ Thị Khánh Vân",
+          "degree": "BS.CKI",
+          "experience_years": 11,
+          "consultation_fee": 250000,
+          "room_number": "P302",
+          "strengths": "Rối loạn tiêu hóa kéo dài, hội chứng ruột kích thích và tư vấn chế độ ăn bệnh lý dạ dày."
+        }
+      ]
+    },
+    {
+      "specialty_id": 6,
+      "specialty_code": "CO_XUONG_KHOP",
+      "specialty_name": "Cơ xương khớp",
+      "floor": "Tầng 3",
+      "rooms": ["P303", "P304"],
+      "fee_range_vnd": "240.000 - 320.000 VNĐ",
+      "scope": "Chẩn đoán và điều trị thoái hóa khớp, thoát vị đĩa đệm, đau cổ vai gáy, viêm khớp dạng thấp, bệnh Gout, loãng xương, viêm gân và chấn thương thể thao phần mềm.",
+      "common_symptoms": [
+        "Đau mỏi cổ vai gáy, đau thắt lưng cấp hoặc mạn tính, thoát vị đĩa đệm",
+        "Đau nhức khớp gối, nghe lục cục khi leo cầu thang, tràn dịch sưng khớp",
+        "Cứng khớp buổi sáng, sưng nóng đỏ đau ngón chân cái (nghi Gout)",
+        "Bong gân cổ chân, căng cơ, viêm gân cổ tay/gót chân, kiểm tra loãng xương"
+      ],
+      "preparation_tips": [
+        "Mặc trang phục rộng rãi, dễ xắn ống quần/tay áo để bác sĩ thuận tiện thăm khám khớp và đánh giá biên độ vận động.",
+        "Mang theo phim chụp X-quang, MRI cột sống/khớp hoặc kết quả xét nghiệm axit uric, đo mật độ xương cũ (nếu có)."
+      ],
+      "doctors": [
+        {
+          "doctor_id": 11,
+          "full_name": "Phan Văn Kiên",
+          "degree": "BS.CKII",
+          "experience_years": 17,
+          "consultation_fee": 320000,
+          "room_number": "P303",
+          "strengths": "Thoái hóa khớp gối, thoát vị đĩa đệm cột sống và bệnh Gout."
+        },
+        {
+          "doctor_id": 12,
+          "full_name": "Lý Thị Thanh Thảo",
+          "degree": "ThS.BS",
+          "experience_years": 9,
+          "consultation_fee": 240000,
+          "room_number": "P304",
+          "strengths": "Đau cổ vai gáy dân văn phòng, viêm khớp, loãng xương và phục hồi vận động sau chấn thương."
+        }
+      ]
+    },
+    {
+      "specialty_id": 7,
+      "specialty_code": "THAN_KINH",
+      "specialty_name": "Thần kinh",
+      "floor": "Tầng 4",
+      "rooms": ["P401", "P402"],
+      "fee_range_vnd": "280.000 - 380.000 VNĐ",
+      "scope": "Thăm khám và điều trị đau nửa đầu Migraine, rối loạn tiền đình, mất ngủ mạn tính, tê bì tay chân, đau dây thần kinh tọa, hội chứng ống cổ tay, suy giảm trí nhớ và dự phòng đột quỵ.",
+      "common_symptoms": [
+        "Đau nửa đầu, đau đầu căng thẳng kéo dài, đau vùng thái dương hoặc sau gáy",
+        "Chóng mặt xoay tròn, hoa mắt mất thăng bằng khi đổi tư thế (rối loạn tiền đình)",
+        "Mất ngủ kinh niên, ngủ chập chờn, suy giảm trí nhớ, hay quên",
+        "Tê bì châm chích tay chân, đau dây thần kinh tọa, run tay nhẹ, giật mí mắt kéo dài"
+      ],
+      "preparation_tips": [
+        "Ghi chú lại tần suất cơn đau đầu/chóng mặt và thời gian mất ngủ trong 1-2 tuần gần nhất.",
+        "Mang theo phim CT/MRI sọ não (nếu từng chụp) và danh sách thuốc an thần/giảm đau đã sử dụng.",
+        "Lưu ý: Nếu đột ngột méo miệng, yếu liệt một bên tay chân hoặc nói ngọng, hãy gọi ngay cấp cứu 115."
+      ],
+      "doctors": [
+        {
+          "doctor_id": 13,
+          "full_name": "Vũ Đình Khôi",
+          "degree": "TS.BS",
+          "experience_years": 19,
+          "consultation_fee": 380000,
+          "room_number": "P401",
+          "strengths": "Đau nửa đầu Migraine, rối loạn tiền đình, mất ngủ mạn tính và phòng ngừa đột quỵ."
+        },
+        {
+          "doctor_id": 14,
+          "full_name": "Trương Thị Hồng Nhung",
+          "degree": "BS.CKI",
+          "experience_years": 11,
+          "consultation_fee": 280000,
+          "room_number": "P402",
+          "strengths": "Tê bì chân tay, đau dây thần kinh tọa, rối loạn lo âu kèm mất ngủ và suy giảm trí nhớ."
+        }
+      ]
+    },
+    {
+      "specialty_id": 8,
+      "specialty_code": "NHI_KHOA",
+      "specialty_name": "Nhi khoa",
+      "floor": "Tầng 4",
+      "rooms": ["P403", "P404"],
+      "fee_range_vnd": "220.000 - 280.000 VNĐ",
+      "scope": "Khám và chăm sóc sức khỏe toàn diện cho trẻ từ sơ sinh đến 15 tuổi: bệnh lý hô hấp nhi, tiêu hóa nhi, sốt phát ban, tay chân miệng, dinh dưỡng, chậm tăng cân và tư vấn tiêm chủng.",
+      "common_symptoms": [
+        "Trẻ em sốt, ho có đờm, khò khè, sổ mũi kéo dài, viêm họng hoặc viêm phế quản",
+        "Trẻ bị tiêu chảy, nôn ói, táo bón, nôn trớ sữa hoặc đau bụng",
+        "Trẻ nổi phát ban, mẩn đỏ dị ứng, thủy đậu, chàm sữa hoặc mụn nước tay chân miệng",
+        "Trẻ biếng ăn, chậm tăng cân, thấp còi, đổ mồ hôi trộm hoặc khám tư vấn lịch tiêm chủng"
+      ],
+      "preparation_tips": [
+        "Mang theo sổ tiêm chủng, sổ khám bệnh cũ của bé và ghi lại nhiệt độ sốt cũng như liều thuốc hạ sốt bé đã uống gần nhất.",
+        "Chuẩn bị thêm nước ấm, sữa hoặc đồ chơi nhỏ giúp bé thoải mái khi chờ khám.",
+        "Lưu ý: Nếu trẻ sốt cao co giật, tím tái, thở rút lõm lồng ngực hoặc li bì khó đánh thức, hãy đưa bé đi cấp cứu ngay lập tức."
+      ],
+      "doctors": [
+        {
+          "doctor_id": 15,
+          "full_name": "Huỳnh Tấn Phát",
+          "degree": "BS.CKII",
+          "experience_years": 16,
+          "consultation_fee": 280000,
+          "room_number": "P403",
+          "strengths": "Nhi khoa tổng quát, bệnh hô hấp nhi (viêm phế quản, ho kéo dài), sốt siêu vi và tiêu hóa trẻ em."
+        },
+        {
+          "doctor_id": 16,
+          "full_name": "Nguyễn Thị Bích Ngọc",
+          "degree": "ThS.BS",
+          "experience_years": 10,
+          "consultation_fee": 220000,
+          "room_number": "P404",
+          "strengths": "Khám dinh dưỡng nhi, trẻ biếng ăn, phát ban da nhi và tư vấn lịch tiêm chủng."
+        }
+      ]
+    }
+  ]
+}
