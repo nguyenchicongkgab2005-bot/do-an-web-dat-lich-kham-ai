@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bot,
@@ -30,29 +30,28 @@ const TABS = [
 ];
 
 export default function AppointmentsPage() {
-  const { currentUser, appointments, cancelAppointment } = useClinic();
+  const { currentUser, appointments, refreshMyAppointments, cancelAppointment, switchRoleQuick } = useClinic();
   const [activeTab, setActiveTab] = useState('ALL');
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
 
-  const myAppointments = useMemo(() => {
-    if (!currentUser) return [];
-    // Nếu đang ở tài khoản PATIENT thì lọc đúng lịch của bệnh nhân đó; nếu ở vai trò khác thì hiển thị toàn bộ để tiện xem mockup
-    if (currentUser.role === 'PATIENT') {
-      return appointments.filter((a) => a.patientId === currentUser.id);
+  useEffect(() => {
+    if (currentUser) {
+      refreshMyAppointments();
     }
-    return appointments;
-  }, [appointments, currentUser]);
+  }, [currentUser, refreshMyAppointments]);
+
+  const myAppointments = appointments;
 
   const filtered = useMemo(() => {
     if (activeTab === 'ALL') return myAppointments;
     return myAppointments.filter((a) => a.status === activeTab);
   }, [myAppointments, activeTab]);
 
-  const handleConfirmCancel = (e) => {
+  const handleConfirmCancel = async (e) => {
     e.preventDefault();
     if (!cancelTarget) return;
-    cancelAppointment(cancelTarget.id, cancelReason || 'Bệnh nhân chủ động thay đổi kế hoạch');
+    await cancelAppointment(cancelTarget.id, cancelReason || 'Bệnh nhân chủ động thay đổi kế hoạch');
     setCancelTarget(null);
     setCancelReason('');
   };
@@ -67,13 +66,22 @@ export default function AppointmentsPage() {
             Đăng nhập tài khoản Bệnh nhân để xem danh sách lịch hẹn đã đặt, theo dõi trạng thái xác nhận và hủy
             lịch trực tuyến.
           </p>
-          <Link
-            to="/auth"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-medical-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-medical-700"
-          >
-            <LogIn className="h-4 w-4" />
-            Đi đến trang Đăng nhập / Đăng ký
-          </Link>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => switchRoleQuick('nguyenvanan@gmail.com')}
+              className="inline-flex items-center gap-2 rounded-xl bg-medical-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-medical-700"
+            >
+              Đăng nhập nhanh (Nguyễn Văn An)
+            </button>
+            <Link
+              to="/auth"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50"
+            >
+              <LogIn className="h-4 w-4" />
+              Trang Đăng nhập / Đăng ký
+            </Link>
+          </div>
         </div>
       </div>
     );

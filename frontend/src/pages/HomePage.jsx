@@ -17,19 +17,14 @@ import { CLINIC_INFO, formatCurrency } from '../data/mockData';
 import SpecialtyIcon from '../components/SpecialtyIcon';
 
 export default function HomePage() {
-  const { specialties, doctors, slots, setIsAIChatOpen, setBookingDraft } = useClinic();
+  const { specialties, doctors, loadingPublic, setIsAIChatOpen, setBookingDraft } = useClinic();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
   const [sortBy, setSortBy] = useState('FEATURED');
   const doctorsSectionRef = useRef(null);
   const navigate = useNavigate();
 
-  const getNextSlotLabel = (doctorId) => {
-    const slot = slots.find((s) => s.doctorId === doctorId && !s.isBooked && !s.isLocked);
-    if (!slot) return 'Hết lịch tuần này';
-    const [, mm, dd] = slot.workDate.split('-');
-    return `${slot.startTime} (${dd}/${mm})`;
-  };
+  const getNextSlotLabel = (doc) => doc.nextAvailableSlot || 'Liên hệ phòng khám';
 
   const filteredDoctors = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -288,7 +283,11 @@ export default function HomePage() {
           </div>
         </div>
 
-        {filteredDoctors.length === 0 ? (
+        {loadingPublic ? (
+          <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm font-medium text-slate-500">
+            Đang tải danh sách 16 bác sĩ từ SQL Server...
+          </div>
+        ) : filteredDoctors.length === 0 ? (
           <div className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
             <Stethoscope className="mx-auto h-10 w-10 text-slate-300" />
             <p className="mt-3 text-base font-semibold text-slate-700">
@@ -362,7 +361,7 @@ export default function HomePage() {
                         <Clock className="h-3.5 w-3.5 text-emerald-600" />
                         Trống gần nhất
                       </span>
-                      <span className="font-semibold text-emerald-700">{getNextSlotLabel(doc.id)}</span>
+                      <span className="font-semibold text-emerald-700">{getNextSlotLabel(doc)}</span>
                     </div>
                   </div>
                 </div>

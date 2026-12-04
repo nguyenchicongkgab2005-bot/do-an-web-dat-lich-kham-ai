@@ -25,12 +25,12 @@ const NAV_ITEMS = [
 ];
 
 export default function Navbar() {
-  const { currentUser, users, switchRoleQuick, logout, appointments } = useClinic();
+  const { currentUser, users, switchRoleQuick, logout, manageAppointments } = useClinic();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const navigate = useNavigate();
 
-  const pendingCount = appointments.filter((a) => a.status === 'PENDING').length;
+  const pendingCount = manageAppointments.filter((a) => a.status === 'PENDING').length;
 
   const roleBadgeColor = {
     PATIENT: 'bg-sky-100 text-sky-700',
@@ -123,10 +123,10 @@ export default function Navbar() {
                       <button
                         key={u.id}
                         type="button"
-                        onClick={() => {
-                          switchRoleQuick(u.id);
+                        onClick={async () => {
                           setRoleMenuOpen(false);
-                          if (u.role === 'DOCTOR' || u.role === 'ADMIN') navigate('/manage');
+                          const res = await switchRoleQuick(u.email);
+                          if (res?.ok && (u.role === 'DOCTOR' || u.role === 'ADMIN')) navigate('/manage');
                         }}
                         className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
                           currentUser.id === u.id

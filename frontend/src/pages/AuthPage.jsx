@@ -12,13 +12,16 @@ export default function AuthPage() {
   const [phone, setPhone] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('1999-05-15');
   const [gender, setGender] = useState('Nam');
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
-    const res = loginDemoUser(email, password);
+    setSubmitting(true);
+    const res = await loginDemoUser(email, password);
+    setSubmitting(false);
     if (!res.ok) {
       setError(res.error);
       return;
@@ -30,10 +33,12 @@ export default function AuthPage() {
     }
   };
 
-  const handleRegister = (e) => {
+  const handleRegister = async (e) => {
     e.preventDefault();
     setError('');
-    const res = registerPatient({ fullName, email, phone, dateOfBirth, gender });
+    setSubmitting(true);
+    const res = await registerPatient({ fullName, email, phone, password, dateOfBirth, gender });
+    setSubmitting(false);
     if (!res.ok) {
       setError(res.error);
       return;
@@ -106,9 +111,10 @@ export default function AuthPage() {
               </div>
               <button
                 type="submit"
-                className="w-full rounded-xl bg-medical-600 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-medical-700"
+                disabled={submitting}
+                className="w-full rounded-xl bg-medical-600 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-medical-700 disabled:opacity-50"
               >
-                Đăng nhập hệ thống (JWT RBAC Mock)
+                {submitting ? 'Đang xác thực SQL Server...' : 'Đăng nhập hệ thống (JWT + bcrypt)'}
               </button>
             </form>
           ) : (
@@ -209,9 +215,14 @@ export default function AuthPage() {
                 <button
                   key={u.id}
                   type="button"
-                  onClick={() => {
-                    switchRoleQuick(u.id);
-                    navigate(u.role === 'PATIENT' ? '/appointments' : '/manage');
+                  onClick={async () => {
+                    setError('');
+                    const res = await switchRoleQuick(u.email);
+                    if (res?.ok) {
+                      navigate(u.role === 'PATIENT' ? '/appointments' : '/manage');
+                    } else if (res?.error) {
+                      setError(res.error);
+                    }
                   }}
                   className="flex w-full items-center justify-between rounded-2xl border border-sky-200/80 bg-white p-3.5 text-left shadow-sm transition hover:border-medical-400 hover:bg-medical-50/50"
                 >

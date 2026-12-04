@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useClinic } from '../context/ClinicContext';
 import { formatCurrency } from '../data/mockData';
-import { QUICK_SYMPTOM_PROMPTS, simulateAIConsultation } from '../utils/aiMockEngine';
+import { QUICK_SYMPTOM_PROMPTS } from '../utils/aiMockEngine';
 
 const WELCOME_MESSAGE = {
   id: 'welcome',
@@ -25,9 +25,10 @@ const WELCOME_MESSAGE = {
 };
 
 export default function AIChatPanel({ compact = false, onNavigateBooking }) {
-  const { slots, setBookingDraft, setIsAIChatOpen } = useClinic();
+  const { consultAI, setBookingDraft, setIsAIChatOpen } = useClinic();
   const [messages, setMessages] = useState([WELCOME_MESSAGE]);
   const [input, setInput] = useState('');
+  const [sessionToken, setSessionToken] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const bottomRef = useRef(null);
   const navigate = useNavigate();
@@ -36,7 +37,7 @@ export default function AIChatPanel({ compact = false, onNavigateBooking }) {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isTyping]);
 
-  const handleSend = (customText) => {
+  const handleSend = async (customText) => {
     const query = (customText ?? input).trim();
     if (!query || isTyping) return;
 
@@ -49,20 +50,31 @@ export default function AIChatPanel({ compact = false, onNavigateBooking }) {
     setInput('');
     setIsTyping(true);
 
-    // Giả lập thời gian phân loại Scikit-learn + RAG + Gemini API (~650ms)
-    setTimeout(() => {
-      const result = simulateAIConsultation(query, slots);
+    try {
+      const res = await consultAI(query, sessionToken);
+      if (res.sessionToken) setSessionToken(res.sessionToken);
       setMessages((prev) => [
         ...prev,
         {
           id: `ai-${Date.now()}`,
           sender: 'ai',
           querySource: query,
-          result,
+          result: res.data,
         },
       ]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `ai-err-${Date.now()}`,
+          sender: 'ai',
+          isWelcome: true,
+          text: `Không thể kết nối máy chủ AI/Backend: ${err.message}. Bạn vẫn có thể chọn bác sĩ trực tiếp ở mục Đặt lịch khám.`,
+        },
+      ]);
+    } finally {
       setIsTyping(false);
-    }, 650);
+    }
   };
 
   const handleBookNow = (doctor, symptomText) => {

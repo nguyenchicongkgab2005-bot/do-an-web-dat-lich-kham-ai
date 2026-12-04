@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -8,6 +8,7 @@ import {
   Clock,
   CreditCard,
   Info,
+  LogIn,
   MapPin,
   ShieldCheck,
   Star,
@@ -25,20 +26,22 @@ export default function BookingPage() {
     doctors,
     specialties,
     days,
-    slots,
     currentUser,
     bookingDraft,
     setBookingDraft,
+    fetchDoctorSlots,
     bookAppointment,
+    switchRoleQuick,
   } = useClinic();
 
   const initialDocId = Number(paramDoctorId) || bookingDraft?.doctorId || 5;
   const [selectedDoctorId, setSelectedDoctorId] = useState(initialDocId);
   const [selectedDate, setSelectedDate] = useState(days[0]?.iso || '');
-  const [selectedSlotId, setSelectedSlotId] = useState('');
-  const [patientName, setPatientName] = useState(currentUser?.fullName || 'Nguyễn Văn An');
-  const [patientPhone, setPatientPhone] = useState(currentUser?.phone || '0912000001');
+  const [doctorSlots, setDoctorSlots] = useState([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [selectedSlotId, setSelectedSlotId] = useState(null);
   const [symptomsNote, setSymptomsNote] = useState(bookingDraft?.symptomsNote || '');
+  const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [createdAppointment, setCreatedAppointment] = useState(null);
 
@@ -57,25 +60,36 @@ export default function BookingPage() {
     }
   }, [bookingDraft]);
 
-  useEffect(() => {
-    if (currentUser?.role === 'PATIENT') {
-      setPatientName(currentUser.fullName);
-      setPatientPhone(currentUser.phone);
-    }
-  }, [currentUser]);
-
   const doctor = useMemo(
-    () => doctors.find((d) => d.id === selectedDoctorId) || doctors[0],
+    () => doctors.find((d) => d.id === selectedDoctorId) || doctors[0] || null,
     [doctors, selectedDoctorId]
   );
+
   const specialty = useMemo(
-    () => specialties.find((s) => s.code === doctor.specialtyCode),
+    () => (doctor ? specialties.find((s) => s.code === doctor.specialtyCode) : null),
     [specialties, doctor]
   );
 
+  const loadSlots = useCallback(async () => {
+    if (!doctor) return;
+    setLoadingSlots(true);
+    try {
+      const list = await fetchDoctorSlots(doctor.id);
+      setDoctorSlots(list);
+    } catch (err) {
+      setErrorMsg(`Không thể tải khung giờ từ SQL Server: ${err.message}`);
+    } finally {
+      setLoadingSlots(false);
+    }
+  }, [doctor, fetchDoctorSlots]);
+
+  useEffect(() => {
+    loadSlots();
+  }, [loadSlots]);
+
   const daySlots = useMemo(
-    () => slots.filter((s) => s.doctorId === doctor.id && s.workDate === selectedDate),
-    [slots, doctor.id, selectedDate]
+    () => doctorSlots.filter((s) => s.workDate === selectedDate),
+    [doctorSlots, selectedDate]
   );
 
   const morningSlots = daySlots.filter((s) => s.shift === 'MORNING');
@@ -83,20 +97,24 @@ export default function BookingPage() {
   const selectedSlot = daySlots.find((s) => s.id === selectedSlotId) || null;
 
   const countAvailableByDate = (dateIso) =>
-    slots.filter((s) => s.doctorId === doctor.id && s.workDate === dateIso && !s.isBooked && !s.isLocked).length;
+    doctorSlots.filter((s) => s.workDate === dateIso && !s.isBooked && !s.isLocked).length;
 
   const handleDoctorSwitch = (newId) => {
     setSelectedDoctorId(Number(newId));
-    setSelectedSlotId('');
+    setSelectedSlotId(null);
     setErrorMsg('');
     setCreatedAppointment(null);
     navigate(`/booking/${newId}`, { replace: true });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
 
+    if (!currentUser) {
+      setErrorMsg('Vui lòng đăng nhập tài khoản Bệnh nhân trước khi xác nhận đặt lịch.');
+      return;
+    }
     if (!selectedSlotId) {
       setErrorMsg('Vui lòng chọn 01 khung giờ 30 phút còn trống trước khi xác nhận.');
       return;
@@ -106,24 +124,37 @@ export default function BookingPage() {
       return;
     }
 
-    const res = bookAppointment({
+    setSubmitting(true);
+    const res = await bookAppointment({
       doctorId: doctor.id,
       timeSlotId: selectedSlotId,
       symptomsNote,
-      patientName,
-      patientPhone,
-      source: bookingDraft?.source === 'AI_SUGGESTION' && bookingDraft?.doctorId === doctor.id ? 'AI_SUGGESTION' : 'DIRECT',
+      source:
+        bookingDraft?.source === 'AI_SUGGESTION' && bookingDraft?.doctorId === doctor.id
+          ? 'AI_SUGGESTION'
+          : 'DIRECT',
     });
+    setSubmitting(false);
 
     if (!res.ok) {
       setErrorMsg(res.error);
+      await loadSlots();
       return;
     }
 
     setCreatedAppointment(res.appointment);
-    setSelectedSlotId('');
+    setSelectedSlotId(null);
     setBookingDraft({ doctorId: doctor.id, symptomsNote: '', source: 'DIRECT' });
+    await loadSlots();
   };
+
+  if (!doctor) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-16 text-center text-sm text-slate-500">
+        Đang tải danh sách bác sĩ từ SQL Server...
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -138,7 +169,7 @@ export default function BookingPage() {
             <span>Chi tiết bác sĩ &amp; Đặt lịch khám</span>
           </div>
           <h1 className="mt-1 text-xl font-extrabold text-slate-900 sm:text-2xl">
-            Đặt lịch khám trực tuyến (Khung giờ 30 phút)
+            Đặt lịch khám trực tuyến (Đồng bộ SQL Server)
           </h1>
         </div>
 
@@ -161,18 +192,16 @@ export default function BookingPage() {
         </div>
       </div>
 
-      {/* Banner if came from AI Consultation */}
       {bookingDraft?.source === 'AI_SUGGESTION' && bookingDraft?.doctorId === doctor.id && (
         <div className="mb-6 flex items-center gap-3 rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm text-cyan-900">
           <Bot className="h-5 w-5 shrink-0 text-cyan-700" />
           <span>
             Bạn đang đặt lịch nhanh từ gợi ý của <strong>Trợ lý AI Tư vấn</strong>. Thông tin bác sĩ chuyên khoa{' '}
-            <strong>{doctor.specialtyName}</strong> và mô tả triệu chứng đã được tự động điền sẵn!
+            <strong>{doctor.specialtyName}</strong> và mô tả triệu chứng đã được điền sẵn!
           </span>
         </div>
       )}
 
-      {/* Booking Success Box */}
       {createdAppointment && (
         <div className="mb-6 rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-5 shadow-sm">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -185,7 +214,7 @@ export default function BookingPage() {
                 <p className="mt-1 text-sm text-emerald-800">
                   Khung giờ <strong>{createdAppointment.startTime} – {createdAppointment.endTime}</strong> ngày{' '}
                   <strong>{createdAppointment.workDate}</strong> với <strong>{createdAppointment.doctorName}</strong>{' '}
-                  (Phòng {createdAppointment.roomNumber}) đã được giữ riêng cho bạn.
+                  (Phòng {createdAppointment.roomNumber}) đã được lưu bền vững vào SQL Server.
                 </p>
               </div>
             </div>
@@ -200,7 +229,7 @@ export default function BookingPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left: Doctor Profile Card */}
+        {/* Left: Doctor Profile */}
         <div className="space-y-5 lg:col-span-5">
           <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex items-start gap-4">
@@ -263,19 +292,18 @@ export default function BookingPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-600 shadow-sm">
             <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              Cam kết quy tắc đặt lịch (SRS BR-01 – BR-05)
+              Bảo vệ chống đặt trùng giờ 2 lớp (SQL Server 2022)
             </h3>
             <ul className="mt-2.5 space-y-1.5">
-              <li>• Mỗi khung giờ 30 phút chỉ nhận 01 bệnh nhân, tự động khóa chống đặt trùng.</li>
-              <li>• Miễn phí hủy lịch trực tuyến trước giờ bắt đầu khám tối thiểu 02 giờ.</li>
-              <li>• Thanh toán trực tiếp tại quầy khi đến làm thủ tục, không thu phí đặt cọc.</li>
+              <li>• Khóa hàng Transaction <code>WITH (UPDLOCK, ROWLOCK)</code> chống Race Condition.</li>
+              <li>• Filtered UNIQUE Index <code>uq_appointments_active_slot</code> (BR-01 &amp; BR-02).</li>
+              <li>• Hủy lịch trước 2 giờ tự động mở lại khung giờ trống (BR-04 &amp; BR-05).</li>
             </ul>
           </div>
         </div>
 
-        {/* Right: Date Picker + 30-min Slots + Confirmation Form */}
+        {/* Right: Date Picker + Slots + Confirmation Form */}
         <div className="space-y-6 lg:col-span-7">
-          {/* Step 1: Select Date */}
           <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
               <Calendar className="h-5 w-5 text-medical-600" />
@@ -292,7 +320,7 @@ export default function BookingPage() {
                     type="button"
                     onClick={() => {
                       setSelectedDate(d.iso);
-                      setSelectedSlotId('');
+                      setSelectedSlotId(null);
                       setErrorMsg('');
                     }}
                     className={`flex flex-col items-center rounded-2xl border px-2 py-2.5 transition ${
@@ -319,7 +347,7 @@ export default function BookingPage() {
               })}
             </div>
 
-            {/* Step 2: Select 30-min Slot */}
+            {/* Step 2: Slots */}
             <div className="mt-7 border-t border-slate-100 pt-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
@@ -339,77 +367,81 @@ export default function BookingPage() {
                 </div>
               </div>
 
-              <div className="mt-4 space-y-5">
-                {morningSlots.length > 0 && (
-                  <div>
-                    <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-600">
-                      <Sun className="h-4 w-4" />
-                      Ca Sáng (08:00 – 11:30)
-                    </p>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      {morningSlots.map((slot) => {
-                        const isSelected = selectedSlotId === slot.id;
-                        return (
-                          <button
-                            key={slot.id}
-                            type="button"
-                            disabled={slot.isBooked || slot.isLocked}
-                            onClick={() => {
-                              setSelectedSlotId(slot.id);
-                              setErrorMsg('');
-                            }}
-                            className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
-                              slot.isBooked || slot.isLocked
-                                ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through'
-                                : isSelected
-                                  ? 'border-medical-600 bg-medical-600 text-white shadow-sm'
-                                  : 'border-slate-200 bg-white text-slate-700 hover:border-medical-400 hover:bg-medical-50'
-                            }`}
-                          >
-                            {slot.startTime} – {slot.endTime}
-                            {slot.isBooked && <span className="block text-[10px] font-medium no-underline">Đã đặt</span>}
-                          </button>
-                        );
-                      })}
+              {loadingSlots ? (
+                <p className="mt-4 text-sm text-slate-500">Đang tải khung giờ trống từ SQL Server...</p>
+              ) : (
+                <div className="mt-4 space-y-5">
+                  {morningSlots.length > 0 && (
+                    <div>
+                      <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-600">
+                        <Sun className="h-4 w-4" />
+                        Ca Sáng (08:00 – 11:30)
+                      </p>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {morningSlots.map((slot) => {
+                          const isSelected = selectedSlotId === slot.id;
+                          return (
+                            <button
+                              key={slot.id}
+                              type="button"
+                              disabled={slot.isBooked || slot.isLocked}
+                              onClick={() => {
+                                setSelectedSlotId(slot.id);
+                                setErrorMsg('');
+                              }}
+                              className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                                slot.isBooked || slot.isLocked
+                                  ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through'
+                                  : isSelected
+                                    ? 'border-medical-600 bg-medical-600 text-white shadow-sm'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:border-medical-400 hover:bg-medical-50'
+                              }`}
+                            >
+                              {slot.startTime} – {slot.endTime}
+                              {slot.isBooked && <span className="block text-[10px] font-medium no-underline">Đã đặt</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {afternoonSlots.length > 0 && (
-                  <div>
-                    <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-700">
-                      <Sunset className="h-4 w-4" />
-                      Ca Chiều (13:30 – 17:00)
-                    </p>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      {afternoonSlots.map((slot) => {
-                        const isSelected = selectedSlotId === slot.id;
-                        return (
-                          <button
-                            key={slot.id}
-                            type="button"
-                            disabled={slot.isBooked || slot.isLocked}
-                            onClick={() => {
-                              setSelectedSlotId(slot.id);
-                              setErrorMsg('');
-                            }}
-                            className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
-                              slot.isBooked || slot.isLocked
-                                ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through'
-                                : isSelected
-                                  ? 'border-medical-600 bg-medical-600 text-white shadow-sm'
-                                  : 'border-slate-200 bg-white text-slate-700 hover:border-medical-400 hover:bg-medical-50'
-                            }`}
-                          >
-                            {slot.startTime} – {slot.endTime}
-                            {slot.isBooked && <span className="block text-[10px] font-medium no-underline">Đã đặt</span>}
-                          </button>
-                        );
-                      })}
+                  {afternoonSlots.length > 0 && (
+                    <div>
+                      <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-700">
+                        <Sunset className="h-4 w-4" />
+                        Ca Chiều (13:30 – 17:00)
+                      </p>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {afternoonSlots.map((slot) => {
+                          const isSelected = selectedSlotId === slot.id;
+                          return (
+                            <button
+                              key={slot.id}
+                              type="button"
+                              disabled={slot.isBooked || slot.isLocked}
+                              onClick={() => {
+                                setSelectedSlotId(slot.id);
+                                setErrorMsg('');
+                              }}
+                              className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                                slot.isBooked || slot.isLocked
+                                  ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through'
+                                  : isSelected
+                                    ? 'border-medical-600 bg-medical-600 text-white shadow-sm'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:border-medical-400 hover:bg-medical-50'
+                              }`}
+                            >
+                              {slot.startTime} – {slot.endTime}
+                              {slot.isBooked && <span className="block text-[10px] font-medium no-underline">Đã đặt</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -417,8 +449,30 @@ export default function BookingPage() {
           <form onSubmit={handleSubmit} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
               <UserCheck className="h-5 w-5 text-medical-600" />
-              Bước 3: Thông tin đặt lịch &amp; Xác nhận
+              Bước 3: Xác nhận đặt lịch khám
             </h3>
+
+            {!currentUser && (
+              <div className="mt-4 flex flex-col justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 sm:flex-row sm:items-center">
+                <span>Bạn cần đăng nhập tài khoản Bệnh nhân để lưu lịch hẹn vào SQL Server.</span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => switchRoleQuick('nguyenvanan@gmail.com')}
+                    className="rounded-lg bg-medical-600 px-3 py-1.5 font-bold text-white hover:bg-medical-700"
+                  >
+                    Đăng nhập nhanh (Nguyễn Văn An)
+                  </button>
+                  <Link
+                    to="/auth"
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold text-amber-900"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    Đăng nhập khác
+                  </Link>
+                </div>
+              </div>
+            )}
 
             {errorMsg && (
               <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
@@ -427,28 +481,28 @@ export default function BookingPage() {
               </div>
             )}
 
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">Họ tên bệnh nhân *</label>
-                <input
-                  type="text"
-                  required
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-medical-500 focus:outline-none focus:ring-2 focus:ring-medical-100"
-                />
+            {currentUser && (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">Tài khoản đặt lịch</label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={currentUser.fullName}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">Số điện thoại</label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={currentUser.phone}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-700"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">Số điện thoại liên hệ *</label>
-                <input
-                  type="tel"
-                  required
-                  value={patientPhone}
-                  onChange={(e) => setPatientPhone(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-medical-500 focus:outline-none focus:ring-2 focus:ring-medical-100"
-                />
-              </div>
-            </div>
+            )}
 
             <div className="mt-4">
               <label className="mb-1 block text-xs font-semibold text-slate-600">
@@ -464,7 +518,6 @@ export default function BookingPage() {
               />
             </div>
 
-            {/* Fee Summary */}
             <div className="mt-5 rounded-2xl border border-medical-100 bg-medical-50/60 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span className="flex items-center gap-1.5 font-medium text-slate-700">
@@ -487,10 +540,11 @@ export default function BookingPage() {
 
             <button
               type="submit"
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-medical-600 py-3.5 text-sm font-bold text-white shadow-md shadow-sky-200 transition hover:bg-medical-700"
+              disabled={submitting}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-medical-600 py-3.5 text-sm font-bold text-white shadow-md shadow-sky-200 transition hover:bg-medical-700 disabled:opacity-50"
             >
               <CheckCircle2 className="h-5 w-5" />
-              Xác nhận đặt lịch khám
+              {submitting ? 'Đang lưu lịch vào SQL Server...' : 'Xác nhận đặt lịch khám'}
             </button>
           </form>
         </div>

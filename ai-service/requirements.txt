@@ -8,3 +8,6 @@ ipykernel>=6.29.0
 nbconvert>=7.16.0
 python-dotenv>=1.0.1
 google-genai>=1.0.0
+fastapi>=0.115.0
+uvicorn>=0.32.0
+pydantic>=2.9.0

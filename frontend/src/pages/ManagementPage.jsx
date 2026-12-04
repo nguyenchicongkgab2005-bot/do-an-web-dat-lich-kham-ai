@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bot,
   CalendarCheck2,
@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  Lock,
   Search,
   ShieldCheck,
   Stethoscope,
@@ -23,19 +24,33 @@ const STATUS_BADGE = {
 };
 
 export default function ManagementPage() {
-  const { appointments, doctors, specialties, slots, currentUser, updateAppointmentStatus } = useClinic();
-  const [viewMode, setViewMode] = useState(currentUser?.role === 'DOCTOR' ? 'DOCTOR' : 'ADMIN');
+  const {
+    manageAppointments,
+    doctors,
+    specialties,
+    currentUser,
+    refreshManageAppointments,
+    updateAppointmentStatus,
+    switchRoleQuick,
+  } = useClinic();
+
   const [activeTab, setActiveTab] = useState('APPOINTMENTS');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [specialtyFilter, setSpecialtyFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [actionModal, setActionModal] = useState(null); // { apt, nextStatus }
+  const [actionModal, setActionModal] = useState(null);
   const [noteInput, setNoteInput] = useState('');
 
-  // Khi ở chế độ Bác sĩ, giả lập góc nhìn BS.CKII Võ Thành Công (doctorId = 5)
+  const isAuthorized = currentUser && ['DOCTOR', 'ADMIN'].includes(currentUser.role);
+
+  useEffect(() => {
+    if (isAuthorized) {
+      refreshManageAppointments(currentUser);
+    }
+  }, [isAuthorized, currentUser, refreshManageAppointments]);
+
   const scopedAppointments = useMemo(() => {
-    return appointments.filter((apt) => {
-      if (viewMode === 'DOCTOR' && apt.doctorId !== 5) return false;
+    return manageAppointments.filter((apt) => {
       if (statusFilter !== 'ALL' && apt.status !== statusFilter) return false;
       if (specialtyFilter !== 'ALL' && apt.specialtyCode !== specialtyFilter) return false;
       const q = searchQuery.trim().toLowerCase();
@@ -50,59 +65,95 @@ export default function ManagementPage() {
       }
       return true;
     });
-  }, [appointments, viewMode, statusFilter, specialtyFilter, searchQuery]);
+  }, [manageAppointments, statusFilter, specialtyFilter, searchQuery]);
 
   const stats = useMemo(() => {
-    const base = viewMode === 'DOCTOR' ? appointments.filter((a) => a.doctorId === 5) : appointments;
-    const total = base.length;
-    const pending = base.filter((a) => a.status === 'PENDING').length;
-    const confirmed = base.filter((a) => a.status === 'CONFIRMED').length;
-    const aiCount = base.filter((a) => a.source === 'AI_SUGGESTION').length;
+    const total = manageAppointments.length;
+    const pending = manageAppointments.filter((a) => a.status === 'PENDING').length;
+    const confirmed = manageAppointments.filter((a) => a.status === 'CONFIRMED').length;
+    const aiCount = manageAppointments.filter((a) => a.source === 'AI_SUGGESTION').length;
     return { total, pending, confirmed, aiCount };
-  }, [appointments, viewMode]);
+  }, [manageAppointments]);
 
-  const handleConfirmAction = (e) => {
+  const handleConfirmAction = async (e) => {
     e.preventDefault();
     if (!actionModal) return;
-    updateAppointmentStatus(actionModal.apt.id, actionModal.nextStatus, noteInput);
+    await updateAppointmentStatus(actionModal.apt.id, actionModal.nextStatus, noteInput);
     setActionModal(null);
     setNoteInput('');
   };
 
+  if (!isAuthorized) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <div className="rounded-3xl border border-slate-200 bg-white p-10 shadow-sm">
+          <Lock className="mx-auto h-12 w-12 text-medical-600" />
+          <h1 className="mt-4 text-2xl font-extrabold text-slate-900">
+            Khu vực phân quyền Bác sĩ &amp; Quản trị viên (RBAC)
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">
+            Backend Express bảo vệ API <code>/api/appointments/manage</code> bằng JWT + phân quyền{' '}
+            <code>DOCTOR</code> / <code>ADMIN</code>. Hãy đăng nhập nhanh bằng tài khoản mẫu từ SQL Server:
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => switchRoleQuick('admin@phongkhamai.vn')}
+              className="rounded-xl bg-medical-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-medical-700"
+            >
+              Đăng nhập Quản trị viên (Admin)
+            </button>
+            <button
+              type="button"
+              onClick={() => switchRoleQuick('bs.thanhcong@phongkhamai.vn')}
+              className="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-700"
+            >
+              Đăng nhập Bác sĩ (BS. Võ Thành Công)
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Header + View Mode Switcher */}
+      {/* Header */}
       <div className="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm lg:flex-row lg:items-center">
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-medical-600">
             <ShieldCheck className="h-4 w-4" />
-            Không gian vận hành Bác sĩ &amp; Quản trị viên
+            Dữ liệu trực tiếp từ SQL Server ({currentUser.role})
           </span>
           <h1 className="mt-1 text-2xl font-extrabold text-slate-900">
-            {viewMode === 'ADMIN'
-              ? 'Quản trị toàn bộ Lịch hẹn, Bác sĩ & 8 Chuyên khoa'
-              : 'Lịch khám của BS.CKII Võ Thành Công (Tai - Mũi - Họng)'}
+            {currentUser.role === 'ADMIN'
+              ? 'Quản trị toàn bộ Lịch hẹn, 16 Bác sĩ & 8 Chuyên khoa'
+              : `Lịch khám của ${currentUser.fullName}`}
           </h1>
         </div>
 
-        <div className="flex rounded-2xl bg-slate-100 p-1">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setViewMode('ADMIN')}
+            onClick={() => switchRoleQuick('admin@phongkhamai.vn')}
             className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
-              viewMode === 'ADMIN' ? 'bg-white text-medical-700 shadow-sm' : 'text-slate-600'
+              currentUser.role === 'ADMIN'
+                ? 'bg-medical-600 text-white shadow-sm'
+                : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-white'
             }`}
           >
-            Góc nhìn Quản trị viên (Admin)
+            Phiên Quản trị viên (Admin)
           </button>
           <button
             type="button"
-            onClick={() => setViewMode('DOCTOR')}
+            onClick={() => switchRoleQuick('bs.thanhcong@phongkhamai.vn')}
             className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
-              viewMode === 'DOCTOR' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'
+              currentUser.role === 'DOCTOR'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-white'
             }`}
           >
-            Góc nhìn Bác sĩ (BS. Võ Thành Công)
+            Phiên Bác sĩ (BS. Võ Thành Công)
           </button>
         </div>
       </div>
@@ -115,7 +166,7 @@ export default function ManagementPage() {
             <ClipboardList className="h-5 w-5 text-medical-600" />
           </div>
           <p className="mt-2 text-3xl font-extrabold text-slate-900">{stats.total}</p>
-          <p className="mt-1 text-xs text-slate-500">Bao gồm toàn bộ trạng thái</p>
+          <p className="mt-1 text-xs text-slate-500">Truy vấn từ dbo.appointments</p>
         </div>
 
         <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-5 shadow-sm">
@@ -148,39 +199,36 @@ export default function ManagementPage() {
         </div>
       </div>
 
-      {/* Main Content Tabs */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('APPOINTMENTS')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
-              activeTab === 'APPOINTMENTS'
-                ? 'bg-medical-600 text-white shadow-sm'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <ClipboardList className="h-4 w-4" />
-            Danh sách Lịch hẹn &amp; Duyệt
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('DOCTORS')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
-              activeTab === 'DOCTORS'
-                ? 'bg-medical-600 text-white shadow-sm'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <Users className="h-4 w-4" />
-            Quản trị 16 Bác sĩ &amp; Lịch trống 7 ngày
-          </button>
-        </div>
+      {/* Tabs */}
+      <div className="mt-6 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('APPOINTMENTS')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
+            activeTab === 'APPOINTMENTS'
+              ? 'bg-medical-600 text-white shadow-sm'
+              : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          <ClipboardList className="h-4 w-4" />
+          Danh sách Lịch hẹn &amp; Duyệt
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('DOCTORS')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
+            activeTab === 'DOCTORS'
+              ? 'bg-medical-600 text-white shadow-sm'
+              : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          <Users className="h-4 w-4" />
+          Quản trị 16 Bác sĩ &amp; Lịch trống 7 ngày
+        </button>
       </div>
 
       {activeTab === 'APPOINTMENTS' ? (
         <div className="mt-4 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-          {/* Filters */}
           <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/70 p-4 md:flex-row md:items-center">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -197,7 +245,7 @@ export default function ManagementPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-medical-500 focus:outline-none"
+                className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
               >
                 <option value="ALL">Mọi trạng thái</option>
                 <option value="PENDING">Chờ duyệt</option>
@@ -206,11 +254,11 @@ export default function ManagementPage() {
                 <option value="CANCELLED">Đã từ chối / Hủy</option>
               </select>
 
-              {viewMode === 'ADMIN' && (
+              {currentUser.role === 'ADMIN' && (
                 <select
                   value={specialtyFilter}
                   onChange={(e) => setSpecialtyFilter(e.target.value)}
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-medical-500 focus:outline-none"
+                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
                 >
                   <option value="ALL">Tất cả 8 chuyên khoa</option>
                   {specialties.map((s) => (
@@ -223,7 +271,6 @@ export default function ManagementPage() {
             </div>
           </div>
 
-          {/* Responsive Table */}
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
               <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -298,7 +345,7 @@ export default function ManagementPage() {
                                 <button
                                   type="button"
                                   onClick={() => updateAppointmentStatus(apt.id, 'CONFIRMED')}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
                                 >
                                   <Check className="h-3.5 w-3.5" />
                                   Duyệt
@@ -309,7 +356,7 @@ export default function ManagementPage() {
                                     setActionModal({ apt, nextStatus: 'CANCELLED' });
                                     setNoteInput('');
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-600 hover:text-white"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-600 hover:text-white"
                                 >
                                   <X className="h-3.5 w-3.5" />
                                   Từ chối
@@ -324,7 +371,7 @@ export default function ManagementPage() {
                                     setActionModal({ apt, nextStatus: 'COMPLETED' });
                                     setNoteInput('');
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-medical-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-medical-700"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-medical-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-medical-700"
                                 >
                                   <CheckCircle2 className="h-3.5 w-3.5" />
                                   Hoàn thành
@@ -356,7 +403,6 @@ export default function ManagementPage() {
           </div>
         </div>
       ) : (
-        /* Doctors & 7-day Slots Overview Table */
         <div className="mt-4 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
@@ -367,56 +413,51 @@ export default function ManagementPage() {
                   <th className="px-4 py-3.5">Phòng</th>
                   <th className="px-4 py-3.5">Kinh nghiệm</th>
                   <th className="px-4 py-3.5">Phí khám</th>
-                  <th className="px-4 py-3.5">Slot trống (7 ngày tới)</th>
+                  <th className="px-4 py-3.5">Slot trống (SQL Server)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {doctors.map((doc) => {
-                  const docSlots = slots.filter((s) => s.doctorId === doc.id);
-                  const openCount = docSlots.filter((s) => !s.isBooked && !s.isLocked).length;
-                  return (
-                    <tr key={doc.id} className="hover:bg-slate-50/70">
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <div
-                            className={`flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${doc.avatarBg} text-xs font-bold text-white`}
-                          >
-                            {doc.initials}
-                          </div>
-                          <div>
-                            <p className="font-bold text-slate-900">
-                              {doc.degree} {doc.fullName}
-                            </p>
-                            <p className="text-[11px] text-slate-400">ID #{doc.id}</p>
-                          </div>
+                {doctors.map((doc) => (
+                  <tr key={doc.id} className="hover:bg-slate-50/70">
+                    <td className="whitespace-nowrap px-4 py-3.5">
+                      <div className="flex items-center gap-2.5">
+                        <div
+                          className={`flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${doc.avatarBg} text-xs font-bold text-white`}
+                        >
+                          {doc.initials}
                         </div>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-medical-50 px-2.5 py-0.5 text-xs font-semibold text-medical-700">
-                          <Stethoscope className="h-3 w-3" />
-                          {doc.specialtyName}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-slate-700">{doc.roomNumber}</td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-slate-600">{doc.experienceYears} năm</td>
-                      <td className="whitespace-nowrap px-4 py-3.5 font-bold text-emerald-700">
-                        {formatCurrency(doc.consultationFee)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                          {openCount} / {docSlots.length} slot trống
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
+                        <div>
+                          <p className="font-bold text-slate-900">
+                            {doc.degree} {doc.fullName}
+                          </p>
+                          <p className="text-[11px] text-slate-400">ID #{doc.id}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-medical-50 px-2.5 py-0.5 text-xs font-semibold text-medical-700">
+                        <Stethoscope className="h-3 w-3" />
+                        {doc.specialtyName}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-slate-700">{doc.roomNumber}</td>
+                    <td className="whitespace-nowrap px-4 py-3.5 text-slate-600">{doc.experienceYears} năm</td>
+                    <td className="whitespace-nowrap px-4 py-3.5 font-bold text-emerald-700">
+                      {formatCurrency(doc.consultationFee)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5">
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                        {doc.openSlotsCount ?? 0} / {doc.totalSlotsCount ?? 0} slot trống
+                      </span>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         </div>
       )}
 
-      {/* Action Modal for Reject or Complete */}
       {actionModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
           <form onSubmit={handleConfirmAction} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
@@ -440,11 +481,6 @@ export default function ManagementPage() {
                 required
                 value={noteInput}
                 onChange={(e) => setNoteInput(e.target.value)}
-                placeholder={
-                  actionModal.nextStatus === 'CANCELLED'
-                    ? 'VD: Bác sĩ có lịch hội chẩn đột xuất, vui lòng chọn khung giờ khác...'
-                    : 'VD: Uống đủ nước, giữ ấm cổ họng và tái khám sau 7 ngày nếu không thuyên giảm...'
-                }
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-medical-500 focus:outline-none"
               />
             </div>

@@ -1,26 +1,17 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
-import {
-  DEMO_USERS,
-  DOCTORS,
-  SPECIALTIES,
-  generateInitialAppointments,
-  generateInitialSlots,
-  getNext7Days,
-} from '../data/mockData';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api, getStoredToken, setStoredToken } from '../api/client';
+import { DEMO_USERS, getNext7Days } from '../data/mockData';
 
 const ClinicContext = createContext(null);
 
 export function ClinicProvider({ children }) {
-  const initialData = useMemo(() => {
-    const slots = generateInitialSlots();
-    const appointments = generateInitialAppointments(slots);
-    return { slots, appointments };
-  }, []);
-
-  const [slots, setSlots] = useState(initialData.slots);
-  const [appointments, setAppointments] = useState(initialData.appointments);
-  const [users, setUsers] = useState(DEMO_USERS);
-  const [currentUser, setCurrentUser] = useState(DEMO_USERS[0]); // Mặc định đăng nhập Bệnh nhân Nguyễn Văn An để test mượt
+  const [specialties, setSpecialties] = useState([]);
+  const [doctors, setDoctors] = useState([]);
+  const [appointments, setAppointments] = useState([]);
+  const [manageAppointments, setManageAppointments] = useState([]);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [loadingPublic, setLoadingPublic] = useState(true);
+  const [backendConnected, setBackendConnected] = useState(false);
   const [isAIChatOpen, setIsAIChatOpen] = useState(false);
   const [bookingDraft, setBookingDraft] = useState({
     doctorId: 5,
@@ -31,198 +22,202 @@ export function ClinicProvider({ children }) {
 
   const days = useMemo(() => getNext7Days(), []);
 
-  const showToast = (message, type = 'success') => {
+  const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
     setTimeout(() => {
       setToast((prev) => (prev && Date.now() - prev.id >= 3200 ? null : prev));
     }, 3400);
-  };
+  }, []);
 
-  // Đặt lịch khám bệnh (mô phỏng BR-01, BR-02 và khóa khung giờ 30 phút)
-  const bookAppointment = ({ doctorId, timeSlotId, symptomsNote, patientName, patientPhone, source = 'DIRECT' }) => {
-    const targetSlot = slots.find((s) => s.id === timeSlotId);
-    if (!targetSlot) {
-      return { ok: false, error: 'Không tìm thấy khung giờ khám.' };
+  const refreshPublicData = useCallback(async () => {
+    try {
+      const [specRes, docRes] = await Promise.all([api.getSpecialties(), api.getDoctors()]);
+      setSpecialties(specRes.data || []);
+      setDoctors(docRes.data || []);
+      setBackendConnected(true);
+    } catch (err) {
+      setBackendConnected(false);
+      console.error('[Frontend] Không tải được dữ liệu công khai từ Backend:', err.message);
+    } finally {
+      setLoadingPublic(false);
     }
-    if (targetSlot.isBooked || targetSlot.isLocked) {
-      return { ok: false, error: 'Khung giờ này vừa có người đặt (BR-01). Vui lòng chọn khung giờ trống khác.' };
+  }, []);
+
+  const refreshMyAppointments = useCallback(async () => {
+    if (!getStoredToken()) {
+      setAppointments([]);
+      return;
     }
-
-    const activePatientId = currentUser?.role === 'PATIENT' ? currentUser.id : 18;
-    const duplicatePersonal = appointments.find(
-      (apt) =>
-        apt.patientId === activePatientId &&
-        apt.workDate === targetSlot.workDate &&
-        apt.startTime === targetSlot.startTime &&
-        (apt.status === 'PENDING' || apt.status === 'CONFIRMED')
-    );
-    if (duplicatePersonal) {
-      return {
-        ok: false,
-        error: `Bạn đã có lịch hẹn ${duplicatePersonal.appointmentCode} trùng khung giờ ${targetSlot.startTime} ngày ${targetSlot.workDate} (BR-02).`,
-      };
+    try {
+      const res = await api.getMyAppointments();
+      setAppointments(res.data || []);
+    } catch {
+      setAppointments([]);
     }
+  }, []);
 
-    const doctor = DOCTORS.find((d) => d.id === Number(doctorId));
-    if (!doctor) {
-      return { ok: false, error: 'Không tìm thấy thông tin bác sĩ.' };
+  const refreshManageAppointments = useCallback(async (userObj) => {
+    const activeUser = userObj || currentUser;
+    if (!getStoredToken() || !activeUser || !['DOCTOR', 'ADMIN'].includes(activeUser.role)) {
+      setManageAppointments([]);
+      return;
     }
+    try {
+      const res = await api.getManageAppointments();
+      setManageAppointments(res.data || []);
+    } catch {
+      setManageAppointments([]);
+    }
+  }, [currentUser]);
 
-    const compactDate = targetSlot.workDate.replaceAll('-', '');
-    const seq = String(appointments.length + 1).padStart(4, '0');
-    const newApt = {
-      id: `apt-${Date.now()}`,
-      appointmentCode: `AP${compactDate}-${seq}`,
-      patientId: activePatientId,
-      patientName: patientName?.trim() || currentUser?.fullName || 'Nguyễn Văn An',
-      patientPhone: patientPhone?.trim() || currentUser?.phone || '0912000001',
-      doctorId: doctor.id,
-      doctorName: `${doctor.degree} ${doctor.fullName}`,
-      specialtyCode: doctor.specialtyCode,
-      specialtyName: doctor.specialtyName,
-      roomNumber: doctor.roomNumber,
-      timeSlotId: targetSlot.id,
-      workDate: targetSlot.workDate,
-      startTime: targetSlot.startTime,
-      endTime: targetSlot.endTime,
-      consultationFee: doctor.consultationFee,
-      symptomsNote: symptomsNote.trim(),
-      status: 'PENDING',
-      source,
-      doctorNote: null,
-      cancelReason: null,
-      createdAt: 'Vừa xong',
-    };
-
-    setSlots((prev) => prev.map((s) => (s.id === targetSlot.id ? { ...s, isBooked: true } : s)));
-    setAppointments((prev) => [newApt, ...prev]);
-    showToast(`Đặt lịch thành công! Mã lịch hẹn: ${newApt.appointmentCode}`, 'success');
-    return { ok: true, appointment: newApt };
-  };
-
-  // Hủy lịch hẹn (BR-05: tự động giải phóng khung giờ 30 phút)
-  const cancelAppointment = (appointmentId, reason) => {
-    const target = appointments.find((a) => a.id === appointmentId);
-    if (!target) return;
-
-    setAppointments((prev) =>
-      prev.map((a) =>
-        a.id === appointmentId
-          ? {
-              ...a,
-              status: 'CANCELLED',
-              cancelReason: reason?.trim() || 'Người dùng chủ động hủy lịch',
-            }
-          : a
-      )
-    );
-    setSlots((prev) => prev.map((s) => (s.id === target.timeSlotId ? { ...s, isBooked: false } : s)));
-    showToast(`Đã hủy lịch ${target.appointmentCode} và giải phóng khung giờ ${target.startTime}.`, 'info');
-  };
-
-  // Bác sĩ / Quản trị viên duyệt, hoàn thành hoặc từ chối lịch hẹn
-  const updateAppointmentStatus = (appointmentId, nextStatus, noteOrReason = '') => {
-    const target = appointments.find((a) => a.id === appointmentId);
-    if (!target) return;
-
-    setAppointments((prev) =>
-      prev.map((a) => {
-        if (a.id !== appointmentId) return a;
-        if (nextStatus === 'CANCELLED') {
-          return {
-            ...a,
-            status: 'CANCELLED',
-            cancelReason: noteOrReason.trim() || 'Từ chối / Hủy bởi phòng khám',
-          };
+  // Khởi tạo dữ liệu thật từ Backend + SQL Server
+  useEffect(() => {
+    refreshPublicData();
+    const restoreSession = async () => {
+      if (!getStoredToken()) return;
+      try {
+        const res = await api.getMe();
+        setCurrentUser(res.user);
+        await refreshMyAppointments();
+        if (['DOCTOR', 'ADMIN'].includes(res.user?.role)) {
+          await refreshManageAppointments(res.user);
         }
-        if (nextStatus === 'COMPLETED') {
-          return {
-            ...a,
-            status: 'COMPLETED',
-            doctorNote: noteOrReason.trim() || 'Đã hoàn thành buổi khám. Hẹn tái khám sau 2 tuần nếu còn triệu chứng.',
-          };
-        }
-        return {
-          ...a,
-          status: nextStatus,
-          doctorNote: noteOrReason.trim() || a.doctorNote || 'Lịch hẹn đã được phòng khám xác nhận.',
-        };
-      })
-    );
-
-    if (nextStatus === 'CANCELLED') {
-      setSlots((prev) => prev.map((s) => (s.id === target.timeSlotId ? { ...s, isBooked: false } : s)));
-    }
-
-    const labelMap = {
-      CONFIRMED: 'Đã duyệt xác nhận lịch hẹn',
-      COMPLETED: 'Đã đánh dấu hoàn thành buổi khám',
-      CANCELLED: 'Đã từ chối lịch hẹn và mở lại khung giờ',
+      } catch {
+        setStoredToken('');
+        setCurrentUser(null);
+      }
     };
-    showToast(`${labelMap[nextStatus] || 'Đã cập nhật'} (${target.appointmentCode}).`, nextStatus === 'CANCELLED' ? 'info' : 'success');
+    restoreSession();
+  }, [refreshPublicData, refreshMyAppointments, refreshManageAppointments]);
+
+  const fetchDoctorSlots = useCallback(async (doctorId, date) => {
+    const res = await api.getDoctorSlots(doctorId, date);
+    return res.data || [];
+  }, []);
+
+  const loginDemoUser = async (email, password) => {
+    try {
+      const res = await api.login(email, password);
+      setStoredToken(res.token);
+      setCurrentUser(res.user);
+      await refreshMyAppointments();
+      if (['DOCTOR', 'ADMIN'].includes(res.user.role)) {
+        await refreshManageAppointments(res.user);
+      } else {
+        setManageAppointments([]);
+      }
+      showToast(`Đăng nhập thành công: ${res.user.fullName} (${res.user.roleLabel})`, 'success');
+      return { ok: true, user: res.user };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
   };
 
-  const loginDemoUser = (email, password) => {
-    const found = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-    if (!found) {
-      return { ok: false, error: 'Email không tồn tại trong danh sách tài khoản mẫu.' };
+  // Chuyển nhanh tài khoản demo bằng cách gọi thật POST /api/auth/login lên SQL Server!
+  const switchRoleQuick = async (email) => {
+    const res = await loginDemoUser(email, 'password');
+    if (!res.ok) {
+      showToast(res.error || 'Không thể đăng nhập tài khoản mẫu.', 'info');
     }
-    if (!password || password.length < 4) {
-      return { ok: false, error: 'Vui lòng nhập mật khẩu (tài khoản mẫu dùng mật khẩu: password).' };
-    }
-    setCurrentUser(found);
-    showToast(`Đăng nhập thành công với vai trò ${found.roleLabel} (${found.fullName}).`, 'success');
-    return { ok: true, user: found };
+    return res;
   };
 
-  const switchRoleQuick = (userId) => {
-    const found = users.find((u) => u.id === userId);
-    if (found) {
-      setCurrentUser(found);
-      showToast(`Đã chuyển phiên sang: ${found.fullName} (${found.roleLabel})`, 'info');
+  const registerPatient = async ({ fullName, email, phone, password, dateOfBirth, gender }) => {
+    try {
+      const res = await api.register({ fullName, email, phone, password, dateOfBirth, gender });
+      setStoredToken(res.token);
+      setCurrentUser(res.user);
+      await refreshMyAppointments();
+      showToast(`Đăng ký thành công! Chào mừng ${res.user.fullName}.`, 'success');
+      return { ok: true, user: res.user };
+    } catch (err) {
+      return { ok: false, error: err.message };
     }
-  };
-
-  const registerPatient = ({ fullName, email, phone, dateOfBirth, gender }) => {
-    const exists = users.some((u) => u.email.toLowerCase() === email.trim().toLowerCase() || u.phone === phone.trim());
-    if (exists) {
-      return { ok: false, error: 'Email hoặc số điện thoại này đã được đăng ký.' };
-    }
-    const newUser = {
-      id: Date.now(),
-      fullName: fullName.trim(),
-      email: email.trim().toLowerCase(),
-      phone: phone.trim(),
-      role: 'PATIENT',
-      roleLabel: 'Bệnh nhân',
-      dateOfBirth: dateOfBirth || '2000-01-01',
-      gender: gender || 'Nam',
-    };
-    setUsers((prev) => [...prev, newUser]);
-    setCurrentUser(newUser);
-    showToast(`Đăng ký thành công! Chào mừng ${newUser.fullName}.`, 'success');
-    return { ok: true, user: newUser };
   };
 
   const logout = () => {
+    setStoredToken('');
     setCurrentUser(null);
+    setAppointments([]);
+    setManageAppointments([]);
     showToast('Bạn đã đăng xuất khỏi hệ thống.', 'info');
   };
 
+  const bookAppointment = async ({ doctorId, timeSlotId, symptomsNote, source = 'DIRECT' }) => {
+    try {
+      const res = await api.createAppointment({
+        doctorId: Number(doctorId),
+        timeSlotId: Number(timeSlotId),
+        symptomsNote,
+        source,
+      });
+      await Promise.all([refreshMyAppointments(), refreshPublicData()]);
+      if (currentUser && ['DOCTOR', 'ADMIN'].includes(currentUser.role)) {
+        await refreshManageAppointments(currentUser);
+      }
+      showToast(res.message || `Đặt lịch thành công: ${res.data?.appointmentCode}`, 'success');
+      return { ok: true, appointment: res.data };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  };
+
+  const cancelAppointment = async (appointmentId, reason) => {
+    try {
+      const res = await api.cancelAppointment(appointmentId, reason);
+      await Promise.all([refreshMyAppointments(), refreshPublicData()]);
+      if (currentUser && ['DOCTOR', 'ADMIN'].includes(currentUser.role)) {
+        await refreshManageAppointments(currentUser);
+      }
+      showToast(res.message || 'Đã hủy lịch hẹn và mở lại khung giờ.', 'info');
+      return { ok: true };
+    } catch (err) {
+      showToast(err.message, 'info');
+      return { ok: false, error: err.message };
+    }
+  };
+
+  const updateAppointmentStatus = async (appointmentId, nextStatus, noteOrReason = '') => {
+    try {
+      const payload =
+        nextStatus === 'CANCELLED'
+          ? { status: nextStatus, cancelReason: noteOrReason }
+          : { status: nextStatus, doctorNote: noteOrReason };
+      const res = await api.updateAppointmentStatus(appointmentId, payload);
+      await Promise.all([refreshManageAppointments(currentUser), refreshMyAppointments(), refreshPublicData()]);
+      showToast(res.message || 'Đã cập nhật trạng thái lịch hẹn.', nextStatus === 'CANCELLED' ? 'info' : 'success');
+      return { ok: true };
+    } catch (err) {
+      showToast(err.message, 'info');
+      return { ok: false, error: err.message };
+    }
+  };
+
+  const consultAI = async (symptomText, sessionToken) => {
+    const res = await api.consultAI(symptomText, sessionToken);
+    return res;
+  };
+
   const value = {
-    specialties: SPECIALTIES,
-    doctors: DOCTORS,
+    specialties,
+    doctors,
     days,
-    slots,
     appointments,
-    users,
+    manageAppointments,
+    users: DEMO_USERS,
     currentUser,
+    loadingPublic,
+    backendConnected,
     isAIChatOpen,
     setIsAIChatOpen,
     bookingDraft,
     setBookingDraft,
     toast,
     showToast,
+    fetchDoctorSlots,
+    refreshPublicData,
+    refreshMyAppointments,
+    refreshManageAppointments,
     bookAppointment,
     cancelAppointment,
     updateAppointmentStatus,
@@ -230,6 +225,7 @@ export function ClinicProvider({ children }) {
     switchRoleQuick,
     registerPatient,
     logout,
+    consultAI,
   };
 
   return <ClinicContext.Provider value={value}>{children}</ClinicContext.Provider>;
