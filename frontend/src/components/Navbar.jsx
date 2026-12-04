@@ -12,9 +12,11 @@ import {
   ShieldCheck,
   Stethoscope,
   UserCircle2,
+  UserCog,
   X,
 } from 'lucide-react';
 import { useClinic } from '../context/ClinicContext';
+import ProfileModal from './ProfileModal';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Trang chủ', icon: Home, end: true },
@@ -28,6 +30,7 @@ export default function Navbar() {
   const { currentUser, users, switchRoleQuick, logout, manageAppointments } = useClinic();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const navigate = useNavigate();
 
   const pendingCount = manageAppointments.filter((a) => a.status === 'PENDING').length;
@@ -148,25 +151,38 @@ export default function Navbar() {
                       </button>
                     ))}
                   </div>
-                  <div className="mt-2 border-t border-slate-100 pt-2 flex items-center justify-between gap-2 px-1">
-                    <Link
-                      to="/auth"
-                      onClick={() => setRoleMenuOpen(false)}
-                      className="flex-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-center text-xs font-medium text-slate-700 hover:bg-slate-200"
-                    >
-                      Trang Đăng nhập / ĐK
-                    </Link>
+                  <div className="mt-2 border-t border-slate-100 pt-2 space-y-1.5 px-1">
                     <button
                       type="button"
                       onClick={() => {
-                        logout();
                         setRoleMenuOpen(false);
+                        setProfileOpen(true);
                       }}
-                      className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                      className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-medical-50 px-2.5 py-1.5 text-xs font-semibold text-medical-700 hover:bg-medical-100"
                     >
-                      <LogOut className="h-3.5 w-3.5" />
-                      Thoát
+                      <UserCog className="h-3.5 w-3.5" />
+                      Hồ sơ cá nhân &amp; Đổi mật khẩu
                     </button>
+                    <div className="flex items-center justify-between gap-2">
+                      <Link
+                        to="/auth"
+                        onClick={() => setRoleMenuOpen(false)}
+                        className="flex-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-center text-xs font-medium text-slate-700 hover:bg-slate-200"
+                      >
+                        Trang Đăng nhập / ĐK
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          logout();
+                          setRoleMenuOpen(false);
+                        }}
+                        className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        Thoát
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -260,6 +276,7 @@ export default function Navbar() {
           </div>
         </div>
       )}
+      {profileOpen && <ProfileModal onClose={() => setProfileOpen(false)} />}
     </header>
   );
 }

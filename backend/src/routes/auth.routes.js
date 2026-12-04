@@ -192,4 +192,103 @@ router.get('/me', authenticateJWT, async (req, res, next) => {
   }
 });
 
+// PUT /api/auth/profile — Cập nhật hồ sơ cá nhân (FR-AUTH-04)
+router.put('/profile', authenticateJWT, async (req, res, next) => {
+  const { fullName, phone, dateOfBirth, gender, address } = req.body || {};
+  if (!fullName || !phone) {
+    return res.status(400).json({ success: false, message: 'Họ tên và số điện thoại không được để trống.' });
+  }
+  let tx;
+  try {
+    const pool = await getPool();
+    tx = new sql.Transaction(pool);
+    await tx.begin();
+
+    await new sql.Request(tx)
+      .input('userId', sql.BigInt, req.user.userId)
+      .input('fullName', sql.NVarChar(120), String(fullName).trim())
+      .input('phone', sql.VarChar(20), String(phone).trim())
+      .query(`
+        UPDATE dbo.users
+        SET full_name = @fullName, phone = @phone, updated_at = SYSDATETIME()
+        WHERE id = @userId
+      `);
+
+    if (req.user.role === 'PATIENT') {
+      const genderMap = { Nam: 'MALE', Nữ: 'FEMALE', Khác: 'OTHER', MALE: 'MALE', FEMALE: 'FEMALE', OTHER: 'OTHER' };
+      const normalizedGender = gender ? genderMap[gender] || 'OTHER' : null;
+      await new sql.Request(tx)
+        .input('userId', sql.BigInt, req.user.userId)
+        .input('dob', sql.Date, dateOfBirth || null)
+        .input('gender', sql.VarChar(10), normalizedGender)
+        .input('address', sql.NVarChar(255), address != null ? String(address).trim() : null)
+        .query(`
+          UPDATE dbo.patient_profiles
+          SET date_of_birth = COALESCE(@dob, date_of_birth),
+              gender = COALESCE(@gender, gender),
+              address = COALESCE(@address, address),
+              updated_at = SYSDATETIME()
+          WHERE user_id = @userId
+        `);
+    }
+
+    await tx.commit();
+    const row = await fetchFullUserById(pool, req.user.userId);
+    return res.json({
+      success: true,
+      message: 'Cập nhật thông tin cá nhân thành công.',
+      user: formatUserResponse(row),
+    });
+  } catch (err) {
+    if (tx) {
+      try {
+        await tx.rollback();
+      } catch {}
+    }
+    if (err?.number === 2627 || err?.number === 2601) {
+      return res.status(409).json({ success: false, message: 'Số điện thoại này đã được tài khoản khác sử dụng.' });
+    }
+    return next(err);
+  }
+});
+
+// PATCH /api/auth/change-password — Đổi mật khẩu (FR-AUTH-04)
+router.patch('/change-password', authenticateJWT, async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+    if (!currentPassword || !newPassword || String(newPassword).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập mật khẩu hiện tại và mật khẩu mới tối thiểu 6 ký tự.',
+      });
+    }
+
+    const pool = await getPool();
+    const rs = await pool
+      .request()
+      .input('userId', sql.BigInt, req.user.userId)
+      .query('SELECT password_hash FROM dbo.users WHERE id = @userId');
+    const row = rs.recordset[0];
+    if (!row) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản.' });
+    }
+
+    const isValid = await bcrypt.compare(String(currentPassword), row.password_hash);
+    if (!isValid) {
+      return res.status(400).json({ success: false, message: 'Mật khẩu hiện tại không chính xác.' });
+    }
+
+    const nextHash = await bcrypt.hash(String(newPassword), 10);
+    await pool
+      .request()
+      .input('userId', sql.BigInt, req.user.userId)
+      .input('hash', sql.VarChar(255), nextHash)
+      .query('UPDATE dbo.users SET password_hash = @hash, updated_at = SYSDATETIME() WHERE id = @userId');
+
+    return res.json({ success: true, message: 'Đổi mật khẩu thành công!' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 export default router;
