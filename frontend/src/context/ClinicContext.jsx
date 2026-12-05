@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, getStoredToken, setStoredToken } from '../api/client';
 import { DEMO_USERS, getNext7Days } from '../data/mockData';
 
@@ -19,6 +19,11 @@ export function ClinicProvider({ children }) {
     source: 'DIRECT',
   });
   const [toast, setToast] = useState(null);
+  const currentUserRef = useRef(null);
+
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
 
   const days = useMemo(() => getNext7Days(), []);
 
@@ -57,7 +62,7 @@ export function ClinicProvider({ children }) {
   }, []);
 
   const refreshManageAppointments = useCallback(async (userObj) => {
-    const activeUser = userObj || currentUser;
+    const activeUser = userObj || currentUserRef.current;
     if (!getStoredToken() || !activeUser || !['DOCTOR', 'ADMIN'].includes(activeUser.role)) {
       setManageAppointments([]);
       return;
@@ -68,15 +73,16 @@ export function ClinicProvider({ children }) {
     } catch {
       setManageAppointments([]);
     }
-  }, [currentUser]);
+  }, []);
 
-  // Khởi tạo dữ liệu thật từ Backend + SQL Server
+  // Khởi tạo dữ liệu thật từ Backend + SQL Server (chỉ chạy đúng 1 lần khi mount)
   useEffect(() => {
     refreshPublicData();
     const restoreSession = async () => {
       if (!getStoredToken()) return;
       try {
         const res = await api.getMe();
+        currentUserRef.current = res.user;
         setCurrentUser(res.user);
         await refreshMyAppointments();
         if (['DOCTOR', 'ADMIN'].includes(res.user?.role)) {
@@ -84,11 +90,13 @@ export function ClinicProvider({ children }) {
         }
       } catch {
         setStoredToken('');
+        currentUserRef.current = null;
         setCurrentUser(null);
       }
     };
     restoreSession();
-  }, [refreshPublicData, refreshMyAppointments, refreshManageAppointments]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const fetchDoctorSlots = useCallback(async (doctorId, date) => {
     const res = await api.getDoctorSlots(doctorId, date);

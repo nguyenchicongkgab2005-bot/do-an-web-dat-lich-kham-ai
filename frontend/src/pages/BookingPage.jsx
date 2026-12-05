@@ -70,21 +70,26 @@ export default function BookingPage() {
     [specialties, doctor]
   );
 
-  const loadSlots = useCallback(async () => {
-    if (!doctor) return;
-    setLoadingSlots(true);
-    try {
-      const list = await fetchDoctorSlots(doctor.id);
-      setDoctorSlots(list);
-    } catch (err) {
-      setErrorMsg(`Không thể tải khung giờ từ SQL Server: ${err.message}`);
-    } finally {
-      setLoadingSlots(false);
-    }
-  }, [doctor, fetchDoctorSlots]);
+  const activeDoctorId = doctor?.id ?? null;
+
+  const loadSlots = useCallback(
+    async (silent = false) => {
+      if (!activeDoctorId) return;
+      if (!silent) setLoadingSlots(true);
+      try {
+        const list = await fetchDoctorSlots(activeDoctorId);
+        setDoctorSlots(list);
+      } catch (err) {
+        setErrorMsg(`Không thể tải khung giờ từ SQL Server: ${err.message}`);
+      } finally {
+        if (!silent) setLoadingSlots(false);
+      }
+    },
+    [activeDoctorId, fetchDoctorSlots]
+  );
 
   useEffect(() => {
-    loadSlots();
+    loadSlots(false);
   }, [loadSlots]);
 
   const daySlots = useMemo(
@@ -138,14 +143,14 @@ export default function BookingPage() {
 
     if (!res.ok) {
       setErrorMsg(res.error);
-      await loadSlots();
+      await loadSlots(true);
       return;
     }
 
     setCreatedAppointment(res.appointment);
     setSelectedSlotId(null);
     setBookingDraft({ doctorId: doctor.id, symptomsNote: '', source: 'DIRECT' });
-    await loadSlots();
+    await loadSlots(true);
   };
 
   if (!doctor) {
@@ -367,81 +372,87 @@ export default function BookingPage() {
                 </div>
               </div>
 
-              {loadingSlots ? (
-                <p className="mt-4 text-sm text-slate-500">Đang tải khung giờ trống từ SQL Server...</p>
-              ) : (
-                <div className="mt-4 space-y-5">
-                  {morningSlots.length > 0 && (
-                    <div>
-                      <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-600">
-                        <Sun className="h-4 w-4" />
-                        Ca Sáng (08:00 – 11:30)
-                      </p>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        {morningSlots.map((slot) => {
-                          const isSelected = selectedSlotId === slot.id;
-                          return (
-                            <button
-                              key={slot.id}
-                              type="button"
-                              disabled={slot.isBooked || slot.isLocked}
-                              onClick={() => {
-                                setSelectedSlotId(slot.id);
-                                setErrorMsg('');
-                              }}
-                              className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
-                                slot.isBooked || slot.isLocked
-                                  ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through'
-                                  : isSelected
-                                    ? 'border-medical-600 bg-medical-600 text-white shadow-sm'
-                                    : 'border-slate-200 bg-white text-slate-700 hover:border-medical-400 hover:bg-medical-50'
-                              }`}
-                            >
-                              {slot.startTime} – {slot.endTime}
-                              {slot.isBooked && <span className="block text-[10px] font-medium no-underline">Đã đặt</span>}
-                            </button>
-                          );
-                        })}
+              <div className="mt-4 min-h-[180px]">
+                {loadingSlots && doctorSlots.length === 0 ? (
+                  <p className="py-6 text-sm text-slate-500">Đang tải khung giờ trống từ SQL Server...</p>
+                ) : morningSlots.length === 0 && afternoonSlots.length === 0 ? (
+                  <p className="py-6 text-sm text-slate-500">
+                    Bác sĩ chưa có ca trực trong ngày này. Vui lòng chọn ngày khác có khung giờ trống.
+                  </p>
+                ) : (
+                  <div className="space-y-5">
+                    {morningSlots.length > 0 && (
+                      <div>
+                        <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-600">
+                          <Sun className="h-4 w-4" />
+                          Ca Sáng (08:00 – 11:30)
+                        </p>
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          {morningSlots.map((slot) => {
+                            const isSelected = selectedSlotId === slot.id;
+                            return (
+                              <button
+                                key={slot.id}
+                                type="button"
+                                disabled={slot.isBooked || slot.isLocked}
+                                onClick={() => {
+                                  setSelectedSlotId(slot.id);
+                                  setErrorMsg('');
+                                }}
+                                className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                                  slot.isBooked || slot.isLocked
+                                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through'
+                                    : isSelected
+                                      ? 'border-medical-600 bg-medical-600 text-white shadow-sm'
+                                      : 'border-slate-200 bg-white text-slate-700 hover:border-medical-400 hover:bg-medical-50'
+                                }`}
+                              >
+                                {slot.startTime} – {slot.endTime}
+                                {slot.isBooked && <span className="block text-[10px] font-medium no-underline">Đã đặt</span>}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {afternoonSlots.length > 0 && (
-                    <div>
-                      <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-700">
-                        <Sunset className="h-4 w-4" />
-                        Ca Chiều (13:30 – 17:00)
-                      </p>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        {afternoonSlots.map((slot) => {
-                          const isSelected = selectedSlotId === slot.id;
-                          return (
-                            <button
-                              key={slot.id}
-                              type="button"
-                              disabled={slot.isBooked || slot.isLocked}
-                              onClick={() => {
-                                setSelectedSlotId(slot.id);
-                                setErrorMsg('');
-                              }}
-                              className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
-                                slot.isBooked || slot.isLocked
-                                  ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through'
-                                  : isSelected
-                                    ? 'border-medical-600 bg-medical-600 text-white shadow-sm'
-                                    : 'border-slate-200 bg-white text-slate-700 hover:border-medical-400 hover:bg-medical-50'
-                              }`}
-                            >
-                              {slot.startTime} – {slot.endTime}
-                              {slot.isBooked && <span className="block text-[10px] font-medium no-underline">Đã đặt</span>}
-                            </button>
-                          );
-                        })}
+                    {afternoonSlots.length > 0 && (
+                      <div>
+                        <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-700">
+                          <Sunset className="h-4 w-4" />
+                          Ca Chiều (13:30 – 17:00)
+                        </p>
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          {afternoonSlots.map((slot) => {
+                            const isSelected = selectedSlotId === slot.id;
+                            return (
+                              <button
+                                key={slot.id}
+                                type="button"
+                                disabled={slot.isBooked || slot.isLocked}
+                                onClick={() => {
+                                  setSelectedSlotId(slot.id);
+                                  setErrorMsg('');
+                                }}
+                                className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                                  slot.isBooked || slot.isLocked
+                                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through'
+                                    : isSelected
+                                      ? 'border-medical-600 bg-medical-600 text-white shadow-sm'
+                                      : 'border-slate-200 bg-white text-slate-700 hover:border-medical-400 hover:bg-medical-50'
+                                }`}
+                              >
+                                {slot.startTime} – {slot.endTime}
+                                {slot.isBooked && <span className="block text-[10px] font-medium no-underline">Đã đặt</span>}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
