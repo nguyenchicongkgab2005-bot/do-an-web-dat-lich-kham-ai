@@ -238,7 +238,10 @@ router.get('/doctors', async (req, res, next) => {
         WHERE ts.doctor_id = d.id
           AND ts.is_booked = 0
           AND ts.is_locked = 0
-          AND ts.work_date >= CAST(GETDATE() AS DATE)
+          AND (
+            ts.work_date > CAST(GETDATE() AS DATE)
+            OR (ts.work_date = CAST(GETDATE() AS DATE) AND ts.start_time >= DATEADD(MINUTE, 30, CAST(GETDATE() AS TIME(0))))
+          )
         ORDER BY ts.work_date ASC, ts.start_time ASC
       ) next_slot
       OUTER APPLY (
@@ -286,16 +289,24 @@ router.get('/doctors/:id/slots', async (req, res, next) => {
       ORDER BY ts.work_date ASC, ts.start_time ASC
     `);
 
-    const slots = result.recordset.map((r) => ({
-      id: Number(r.id),
-      doctorId: Number(r.doctor_id),
-      workDate: formatDateISO(r.work_date),
-      startTime: formatTimeHHMM(r.start_time),
-      endTime: formatTimeHHMM(r.end_time),
-      shift: r.shift_type,
-      isBooked: Boolean(r.is_booked),
-      isLocked: Boolean(r.is_locked),
-    }));
+    const nowMs = Date.now();
+    const slots = result.recordset.map((r) => {
+      const workDate = formatDateISO(r.work_date);
+      const startTime = formatTimeHHMM(r.start_time);
+      const slotDt = new Date(`${workDate}T${startTime}:00`);
+      const isPast = slotDt.getTime() - nowMs < 30 * 60 * 1000;
+      return {
+        id: Number(r.id),
+        doctorId: Number(r.doctor_id),
+        workDate,
+        startTime,
+        endTime: formatTimeHHMM(r.end_time),
+        shift: r.shift_type,
+        isBooked: Boolean(r.is_booked),
+        isLocked: Boolean(r.is_locked),
+        isPast,
+      };
+    });
 
     return res.json({ success: true, data: slots });
   } catch (err) {
