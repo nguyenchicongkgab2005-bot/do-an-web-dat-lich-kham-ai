@@ -1,5 +1,5 @@
 const TOKEN_KEY = 'medai_clinic_jwt';
-const API_BASE = '/api';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
 
 export function getStoredToken() {
   return localStorage.getItem(TOKEN_KEY) || '';

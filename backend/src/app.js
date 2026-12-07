@@ -1,3 +1,6 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import express from 'express';
 import cors from 'cors';
 import { getPool } from './config/db.js';
@@ -7,11 +10,24 @@ import appointmentRoutes from './routes/appointments.routes.js';
 import aiRoutes from './routes/ai.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 const app = express();
+
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5000')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
 
 app.use(
   cors({
-    origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, true); // Cho phép linh hoạt khi triển khai thử nghiệm (Tunnel / Vercel preview)
+    },
     credentials: true,
   })
 );
@@ -57,10 +73,23 @@ app.use('/api/appointments', appointmentRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/admin', adminRoutes);
 
-// 404 handler
-app.use((_req, res) => {
+// 404 cho các route /api/* không tồn tại
+app.use('/api', (_req, res) => {
   res.status(404).json({ success: false, message: 'Không tìm thấy endpoint API.' });
 });
+
+// G4.3: Phục vụ trực tiếp bản build Production của Frontend (frontend/dist) khi có sẵn
+const frontendDistDir = path.resolve(__dirname, '../../frontend/dist');
+if (fs.existsSync(frontendDistDir)) {
+  app.use(express.static(frontendDistDir, { maxAge: '1d' }));
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(frontendDistDir, 'index.html'));
+  });
+} else {
+  app.use((_req, res) => {
+    res.status(404).json({ success: false, message: 'Không tìm thấy tài nguyên.' });
+  });
+}
 
 // Centralized error handler
 app.use((err, _req, res, _next) => {

@@ -1,0 +1,49 @@
+# Blueprint triển khai thử nghiệm miễn phí trên Render.com (Mốc G4.3)
+services:
+  - type: web
+    name: medai-clinic-ai-service
+    runtime: docker
+    rootDir: ai-service
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.0-flash
+      - key: INTERNAL_API_KEY
+        generateValue: true
+
+  - type: web
+    name: medai-clinic-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: BACKEND_PORT
+        value: 5000
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: 1433
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: dat_lich_kham_ai
+      - key: JWT_SECRET
+        generateValue: true
+      - key: INTERNAL_API_KEY
+        fromService:
+          type: web
+          name: medai-clinic-ai-service
+          envVarKey: INTERNAL_API_KEY
+      - key: AI_SERVICE_URL
+        fromService:
+          type: web
+          name: medai-clinic-ai-service
+          property: hostport
