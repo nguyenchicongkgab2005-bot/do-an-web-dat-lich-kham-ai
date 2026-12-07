@@ -17,6 +17,20 @@ app.use(
 );
 app.use(express.json({ limit: '1mb' }));
 
+// G4.2: Middleware đo thời gian xử lý thực tế từng API (X-Response-Time)
+app.use((req, res, next) => {
+  const start = process.hrtime.bigint();
+  const origEnd = res.end;
+  res.end = function (...args) {
+    if (!res.headersSent) {
+      const elapsedMs = Number(process.hrtime.bigint() - start) / 1e6;
+      res.setHeader('X-Response-Time', `${elapsedMs.toFixed(1)}ms`);
+    }
+    return origEnd.apply(this, args);
+  };
+  next();
+});
+
 // Health check kết nối SQL Server
 app.get('/api/health', async (_req, res) => {
   try {

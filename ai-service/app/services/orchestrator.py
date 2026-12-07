@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections import OrderedDict
+import copy
 import time
 
 from app.config import CONFIDENCE_THRESHOLD, MEDICAL_DISCLAIMER, MODEL_PATH, RAG_DIR
@@ -29,19 +31,28 @@ RED_FLAG_KEYWORDS = [
 
 
 class AIServiceOrchestrator:
-    """Điều phối luồng Hybrid AI: Red-Flag 115 -> Scikit-learn -> RAG -> Gemini / Fallback."""
+    """Điều phối luồng Hybrid AI: Red-Flag 115 -> Scikit-learn -> RAG -> Gemini / Fallback + LRU Cache."""
 
-    def __init__(self) -> None:
+    def __init__(self, cache_max_size: int = 256) -> None:
         self.classifier = SpecialtyClassifier(MODEL_PATH, confidence_threshold=CONFIDENCE_THRESHOLD)
         self.rag = RAGRetriever(RAG_DIR, top_k=3)
         self.advisor = GeminiAdvisor()
+        self.cache_max_size = cache_max_size
+        self._cache: OrderedDict[str, dict] = OrderedDict()
+        self._rag_version: int = 1
 
     def startup(self) -> None:
         self.classifier.load()
         self.rag.build_index()
+        # G4.2: Pre-warm pipeline ML & RAG ngay lúc khởi động để loại bỏ độ trễ cold-start ở request đầu
+        self.classifier.predict("đau đầu mệt mỏi kéo dài")
+        self.rag.retrieve("đau đầu mệt mỏi", "NOI_TONG_QUAT", top_k=3)
 
     def reindex_knowledge_base(self) -> int:
-        return self.rag.build_index()
+        count = self.rag.build_index()
+        self._rag_version += 1
+        self._cache.clear()
+        return count
 
     def check_emergency_red_flags(self, text: str) -> str | None:
         cleaned = preprocess_vi_text(text)
@@ -50,13 +61,34 @@ class AIServiceOrchestrator:
                 return kw
         return None
 
+    def _get_cached(self, key: str) -> dict | None:
+        if key in self._cache:
+            self._cache.move_to_end(key)
+            return copy.deepcopy(self._cache[key])
+        return None
+
+    def _put_cached(self, key: str, value: dict) -> None:
+        self._cache[key] = copy.deepcopy(value)
+        self._cache.move_to_end(key)
+        if len(self._cache) > self.cache_max_size:
+            self._cache.popitem(last=False)
+
     def consult(self, symptom_text: str) -> dict:
         t0 = time.perf_counter()
+        normalized_key = f"v{self._rag_version}:{preprocess_vi_text(symptom_text)}"
+
+        # Bước 0 (G4.2): Kiểm tra LRU Cache cho các câu triệu chứng lặp lại
+        cached = self._get_cached(normalized_key)
+        if cached is not None:
+            total_ms = round((time.perf_counter() - t0) * 1000, 2)
+            cached["cacheHit"] = True
+            cached["timingsMs"] = {"mlMs": 0.0, "ragMs": 0.0, "llmMs": 0.0, "totalMs": total_ms}
+            return cached
 
         # Bước 1: Kiểm tra dấu hiệu cấp cứu 115
         matched_emergency = self.check_emergency_red_flags(symptom_text)
         if matched_emergency:
-            total_ms = round((time.perf_counter() - t0) * 1000, 1)
+            total_ms = round((time.perf_counter() - t0) * 1000, 2)
             return {
                 "isEmergency": True,
                 "specialtyCode": None,
@@ -64,6 +96,7 @@ class AIServiceOrchestrator:
                 "confidence": 1.0,
                 "fallbackLevel": 0,
                 "generationMode": "RED_FLAG_SAFETY",
+                "cacheHit": False,
                 "ragSources": ["clinic_info.md", "faq_booking.json"],
                 "adviceText": (
                     f'Phát hiện dấu hiệu nguy hiểm cấp tính ("{matched_emergency}"). '
@@ -82,7 +115,7 @@ class AIServiceOrchestrator:
         # Bước 2: Phân loại chuyên khoa bằng Scikit-learn (NFR-AI-01: < 100ms)
         t_ml = time.perf_counter()
         pred = self.classifier.predict(symptom_text)
-        ml_ms = round((time.perf_counter() - t_ml) * 1000, 1)
+        ml_ms = round((time.perf_counter() - t_ml) * 1000, 2)
 
         spec_code = pred["specialty_code"]
         confidence = pred["confidence"]
@@ -91,7 +124,7 @@ class AIServiceOrchestrator:
         # Bước 3: Truy xuất ngữ cảnh RAG từ 3 tệp tri thức (NFR-AI-02: < 200ms)
         t_rag = time.perf_counter()
         rag_chunks = self.rag.retrieve(symptom_text, spec_code, top_k=3)
-        rag_ms = round((time.perf_counter() - t_rag) * 1000, 1)
+        rag_ms = round((time.perf_counter() - t_rag) * 1000, 2)
         rag_sources = list(dict.fromkeys(c["source"] for c in rag_chunks))
 
         # Bước 4: Sinh câu trả lời bằng Gemini API hoặc Fallback Cấp 1
@@ -103,10 +136,10 @@ class AIServiceOrchestrator:
             rag_chunks=rag_chunks,
             low_confidence=pred["low_confidence"],
         )
-        llm_ms = round((time.perf_counter() - t_llm) * 1000, 1)
-        total_ms = round((time.perf_counter() - t0) * 1000, 1)
+        llm_ms = round((time.perf_counter() - t_llm) * 1000, 2)
+        total_ms = round((time.perf_counter() - t0) * 1000, 2)
 
-        return {
+        result = {
             "isEmergency": False,
             "specialtyCode": spec_code,
             "specialtyName": spec_info["specialty_name"],
@@ -114,6 +147,7 @@ class AIServiceOrchestrator:
             "topCandidates": pred["top_candidates"],
             "fallbackLevel": fallback_level,
             "generationMode": generation_mode,
+            "cacheHit": False,
             "ragSources": rag_sources,
             "adviceText": advice_text,
             "emergencyActions": [],
@@ -121,3 +155,5 @@ class AIServiceOrchestrator:
             "disclaimer": MEDICAL_DISCLAIMER,
             "timingsMs": {"mlMs": ml_ms, "ragMs": rag_ms, "llmMs": llm_ms, "totalMs": total_ms},
         }
+        self._put_cached(normalized_key, result)
+        return result

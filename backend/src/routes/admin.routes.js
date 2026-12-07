@@ -2,6 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { getPool, sql } from '../config/db.js';
 import { authenticateJWT, authorizeRoles } from '../middleware/auth.js';
+import { invalidateSpecialtiesCache } from './public.routes.js';
 
 const router = Router();
 
@@ -140,6 +141,7 @@ router.post('/specialties', async (req, res, next) => {
       `);
 
     const r = inserted.recordset[0];
+    invalidateSpecialtiesCache();
     return res.status(201).json({
       success: true,
       message: `Đã thêm chuyên khoa ${r.name}.`,
@@ -180,6 +182,7 @@ router.put('/specialties/:id', async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Không tìm thấy chuyên khoa.' });
     }
     const r = rs.recordset[0];
+    invalidateSpecialtiesCache();
     return res.json({
       success: true,
       message: 'Cập nhật chuyên khoa thành công.',
@@ -217,6 +220,7 @@ router.patch('/specialties/:id/toggle', async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Không tìm thấy chuyên khoa.' });
     }
     const r = rs.recordset[0];
+    invalidateSpecialtiesCache();
     return res.json({
       success: true,
       message: r.is_active ? `Đã kích hoạt lại khoa ${r.name}.` : `Đã tạm ẩn khoa ${r.name}.`,

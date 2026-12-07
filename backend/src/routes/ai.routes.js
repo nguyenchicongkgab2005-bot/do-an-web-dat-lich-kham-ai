@@ -280,6 +280,7 @@ router.post('/consult', aiLimiter, optionalAuth, async (req, res, next) => {
         confidence: result.confidence,
         fallbackLevel: result.fallbackLevel ?? 0,
         generationMode: result.generationMode || 'BACKEND_FALLBACK',
+        cacheHit: Boolean(result.cacheHit),
         ragSources: result.ragSources || [],
         adviceText: result.adviceText,
         emergencyActions: result.emergencyActions || [],

@@ -102,7 +102,7 @@ export default function BookingPage() {
   const selectedSlot = daySlots.find((s) => s.id === selectedSlotId) || null;
 
   const countAvailableByDate = (dateIso) =>
-    doctorSlots.filter((s) => s.workDate === dateIso && !s.isBooked && !s.isLocked).length;
+    doctorSlots.filter((s) => s.workDate === dateIso && !s.isBooked && !s.isLocked && !s.isPast).length;
 
   const handleDoctorSwitch = (newId) => {
     setSelectedDoctorId(Number(newId));
@@ -390,17 +390,18 @@ export default function BookingPage() {
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                           {morningSlots.map((slot) => {
                             const isSelected = selectedSlotId === slot.id;
+                            const isDisabled = slot.isBooked || slot.isLocked || slot.isPast;
                             return (
                               <button
                                 key={slot.id}
                                 type="button"
-                                disabled={slot.isBooked || slot.isLocked}
+                                disabled={isDisabled}
                                 onClick={() => {
                                   setSelectedSlotId(slot.id);
                                   setErrorMsg('');
                                 }}
                                 className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
-                                  slot.isBooked || slot.isLocked
+                                  isDisabled
                                     ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through'
                                     : isSelected
                                       ? 'border-medical-600 bg-medical-600 text-white shadow-sm'
@@ -409,6 +410,8 @@ export default function BookingPage() {
                               >
                                 {slot.startTime} – {slot.endTime}
                                 {slot.isBooked && <span className="block text-[10px] font-medium no-underline">Đã đặt</span>}
+                                {!slot.isBooked && slot.isPast && <span className="block text-[10px] font-medium no-underline">Đã qua giờ</span>}
+                                {!slot.isBooked && !slot.isPast && slot.isLocked && <span className="block text-[10px] font-medium no-underline">Đã khóa</span>}
                               </button>
                             );
                           })}
@@ -425,17 +428,18 @@ export default function BookingPage() {
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                           {afternoonSlots.map((slot) => {
                             const isSelected = selectedSlotId === slot.id;
+                            const isDisabled = slot.isBooked || slot.isLocked || slot.isPast;
                             return (
                               <button
                                 key={slot.id}
                                 type="button"
-                                disabled={slot.isBooked || slot.isLocked}
+                                disabled={isDisabled}
                                 onClick={() => {
                                   setSelectedSlotId(slot.id);
                                   setErrorMsg('');
                                 }}
                                 className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
-                                  slot.isBooked || slot.isLocked
+                                  isDisabled
                                     ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through'
                                     : isSelected
                                       ? 'border-medical-600 bg-medical-600 text-white shadow-sm'
@@ -444,6 +448,8 @@ export default function BookingPage() {
                               >
                                 {slot.startTime} – {slot.endTime}
                                 {slot.isBooked && <span className="block text-[10px] font-medium no-underline">Đã đặt</span>}
+                                {!slot.isBooked && slot.isPast && <span className="block text-[10px] font-medium no-underline">Đã qua giờ</span>}
+                                {!slot.isBooked && !slot.isPast && slot.isLocked && <span className="block text-[10px] font-medium no-underline">Đã khóa</span>}
                               </button>
                             );
                           })}

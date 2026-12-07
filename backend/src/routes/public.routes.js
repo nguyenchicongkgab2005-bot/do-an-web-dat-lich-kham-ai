@@ -174,9 +174,20 @@ export function mapDoctorRow(row) {
   };
 }
 
-// GET /api/specialties — Lấy 8 chuyên khoa từ SQL Server
+// G4.2: In-memory TTL Cache (60s) cho danh mục 8 chuyên khoa ít thay đổi
+let specialtiesCache = { data: null, expiresAt: 0 };
+
+export function invalidateSpecialtiesCache() {
+  specialtiesCache = { data: null, expiresAt: 0 };
+}
+
+// GET /api/specialties — Lấy 8 chuyên khoa từ SQL Server (có TTL Cache 60s)
 router.get('/specialties', async (_req, res, next) => {
   try {
+    if (specialtiesCache.data && Date.now() < specialtiesCache.expiresAt) {
+      res.setHeader('X-Cache', 'HIT');
+      return res.json({ success: true, data: specialtiesCache.data });
+    }
     const pool = await getPool();
     const result = await pool.request().query(`
       SELECT
@@ -198,6 +209,8 @@ router.get('/specialties', async (_req, res, next) => {
       ...(SPECIALTY_UI_META[row.code] || SPECIALTY_UI_META.NOI_TONG_QUAT),
     }));
 
+    specialtiesCache = { data: specialties, expiresAt: Date.now() + 60_000 };
+    res.setHeader('X-Cache', 'MISS');
     return res.json({ success: true, data: specialties });
   } catch (err) {
     return next(err);

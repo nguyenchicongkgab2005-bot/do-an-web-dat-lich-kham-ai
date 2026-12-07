@@ -161,9 +161,12 @@ async function main() {
     return `No-JWT -> 401; PATIENT->/manage -> 403; DOCTOR->/admin -> 403`;
   });
 
-  // Chuẩn bị danh sách slot trống hợp lệ trong tương lai (>= 30 phút) của Bác sĩ 6 (Tai - Mũi - Họng)
+  // Chuẩn bị danh sách slot trống cách hiện tại >= 3 giờ (đảm bảo hợp lệ cho cả đặt lịch BR-03 và tự hủy BR-04)
   const doc6SlotsRes = await req(`${API_BASE}/doctors/6/slots`);
-  const doc6OpenSlots = doc6SlotsRes.data.data.filter((s) => !s.isBooked && !s.isLocked && !s.isPast);
+  const minFutureMs = Date.now() + 3 * 3600 * 1000;
+  const doc6OpenSlots = doc6SlotsRes.data.data.filter(
+    (s) => !s.isBooked && !s.isLocked && !s.isPast && new Date(`${s.workDate}T${s.startTime}:00`).getTime() > minFutureMs
+  );
   const slotSingle = doc6OpenSlots[0];
   const slotRace = doc6OpenSlots[1];
 
